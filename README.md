@@ -6,6 +6,8 @@
 
 ![Writing interface](docs/assets/writing.jpg)
 
+队友第一次接手请先看 [HANDOFF.md](HANDOFF.md)：阅读顺序、本地接手步骤、代码修改入口、四人分工建议及 Git 协作方式。
+
 ## 本次范围与材料
 
 - pitch 提供核心互动方向：AI offers fragments，human writes，以及 use / adapt / skip / swap。
