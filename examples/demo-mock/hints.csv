@@ -1,0 +1,6 @@
+session_id,session_status,is_demo,generation_source,provider,model,hint_id,turn_id,hint_type,hint_text,shown_at,replaced_at,display_order_in_turn,outcome,request_latency_seconds
+a3bfa95c-dda2-4ced-98e2-f78764284ca1,completed,True,mock,mock,offline-hints-v1,e63bc50d-e2e9-46b7-87d5-afcf912c8d4a,1,sensory,a cold drop of water on the neck,2026-12-07T17:48:04.433918+00:00,2026-12-07T17:48:04.434864+00:00,1,replaced,0.00022391602396965027
+a3bfa95c-dda2-4ced-98e2-f78764284ca1,completed,True,mock,mock,offline-hints-v1,e95e5d05-9277-4a60-94f8-3e6fe712ee34,1,sensory,a sharp smell of bitter almonds,2026-12-07T17:48:04.434864+00:00,2026-12-07T17:48:04.435922+00:00,2,replaced,2.1249987185001373e-05
+a3bfa95c-dda2-4ced-98e2-f78764284ca1,completed,True,mock,mock,offline-hints-v1,2dda7903-bdc9-4a61-bed8-7b8138fcbd96,1,sensory,the soft creak of wet timber,2026-12-07T17:48:04.435922+00:00,,3,adapted,1.8916092813014984e-05
+a3bfa95c-dda2-4ced-98e2-f78764284ca1,completed,True,mock,mock,offline-hints-v1,77955ffd-2b1b-406f-8c27-e9717b52b2c4,2,emotion,a sudden feeling of guilt,2026-12-07T17:48:04.438976+00:00,,1,used,1.4625489711761475e-05
+a3bfa95c-dda2-4ced-98e2-f78764284ca1,completed,True,mock,mock,offline-hints-v1,ca173cd6-61b3-4484-b9bc-522e1c1c5eda,3,action,a hand reaching for the locked cabin door,2026-12-07T17:48:04.441620+00:00,,1,not_used,1.3375654816627502e-05

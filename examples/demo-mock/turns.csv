@@ -1,0 +1,22 @@
+session_id,session_status,is_demo,generation_source,provider,model,turn_id,status,assigned_hint_type,story_before,final_hint_id,user_text,usage_label,swap_count,story_after,started_at,submitted_at,turn_elapsed_seconds
+a3bfa95c-dda2-4ced-98e2-f78764284ca1,completed,True,mock,mock,offline-hints-v1,1,completed,sensory,The fishing boat slid into a bay thick with fog.,2dda7903-bdc9-4a61-bed8-7b8138fcbd96,"The creak became a whisper of warning in the captain's mind, and he loosened his grip on the rail.",adapted,2,"The fishing boat slid into a bay thick with fog.
+
+The creak became a whisper of warning in the captain's mind, and he loosened his grip on the rail.",2026-12-07T17:48:04.431079+00:00,2026-12-07T17:48:04.437151+00:00,0.006072
+a3bfa95c-dda2-4ced-98e2-f78764284ca1,completed,True,mock,mock,offline-hints-v1,2,completed,emotion,"The fishing boat slid into a bay thick with fog.
+
+The creak became a whisper of warning in the captain's mind, and he loosened his grip on the rail.",77955ffd-2b1b-406f-8c27-e9717b52b2c4,"An unfamiliar guilt stirred in him as he whispered, ""We should never have come back.""",used,0,"The fishing boat slid into a bay thick with fog.
+
+The creak became a whisper of warning in the captain's mind, and he loosened his grip on the rail.
+
+An unfamiliar guilt stirred in him as he whispered, ""We should never have come back.""",2026-12-07T17:48:04.437151+00:00,2026-12-07T17:48:04.439877+00:00,0.002726
+a3bfa95c-dda2-4ced-98e2-f78764284ca1,completed,True,mock,mock,offline-hints-v1,3,completed,action,"The fishing boat slid into a bay thick with fog.
+
+The creak became a whisper of warning in the captain's mind, and he loosened his grip on the rail.
+
+An unfamiliar guilt stirred in him as he whispered, ""We should never have come back.""",ca173cd6-61b3-4484-b9bc-522e1c1c5eda,"He cut the engine and listened, but the bay was completely silent.",not_used,0,"The fishing boat slid into a bay thick with fog.
+
+The creak became a whisper of warning in the captain's mind, and he loosened his grip on the rail.
+
+An unfamiliar guilt stirred in him as he whispered, ""We should never have come back.""
+
+He cut the engine and listened, but the bay was completely silent.",2026-12-07T17:48:04.439877+00:00,2026-12-07T17:48:04.442929+00:00,0.003052

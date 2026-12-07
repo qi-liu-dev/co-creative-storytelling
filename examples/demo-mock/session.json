@@ -1,0 +1,212 @@
+{
+  "session_id": "a3bfa95c-dda2-4ced-98e2-f78764284ca1",
+  "participant_code": "demo-example",
+  "is_demo": true,
+  "status": "completed",
+  "initial_story": "The fishing boat slid into a bay thick with fog.",
+  "final_story": "The fishing boat slid into a bay thick with fog.\n\nThe creak became a whisper of warning in the captain's mind, and he loosened his grip on the rail.\n\nAn unfamiliar guilt stirred in him as he whispered, \"We should never have come back.\"\n\nHe cut the engine and listened, but the bay was completely silent.",
+  "hint_schedule": [
+    "sensory",
+    "emotion",
+    "action"
+  ],
+  "planned_turn_count": 3,
+  "current_turn_id": 3,
+  "generation_source": "mock",
+  "provider": "mock",
+  "model": "offline-hints-v1",
+  "generation_params": {
+    "temperature": 0.8,
+    "max_completion_tokens": 120
+  },
+  "app_version": "0.1.0",
+  "prompt_version": "hint-phrase-v1",
+  "config": {
+    "hint_schedule": [
+      "sensory",
+      "emotion",
+      "action"
+    ],
+    "generation_source": "mock",
+    "provider": "mock",
+    "model": "offline-hints-v1",
+    "is_demo": true,
+    "app_version": "0.1.0",
+    "prompt_version": "hint-phrase-v1",
+    "max_story_chars": 1000,
+    "max_text_chars": 1000,
+    "timeout_seconds": 20.0,
+    "generation_params": {
+      "temperature": 0.8,
+      "max_completion_tokens": 120
+    }
+  },
+  "started_at": "2026-12-07T17:48:04.431079+00:00",
+  "ended_at": "2026-12-07T17:48:04.442929+00:00",
+  "turns": [
+    {
+      "session_id": "a3bfa95c-dda2-4ced-98e2-f78764284ca1",
+      "turn_id": 1,
+      "status": "completed",
+      "assigned_hint_type": "sensory",
+      "story_before": "The fishing boat slid into a bay thick with fog.",
+      "final_hint_id": "2dda7903-bdc9-4a61-bed8-7b8138fcbd96",
+      "user_text": "The creak became a whisper of warning in the captain's mind, and he loosened his grip on the rail.",
+      "usage_label": "adapted",
+      "swap_count": 2,
+      "story_after": "The fishing boat slid into a bay thick with fog.\n\nThe creak became a whisper of warning in the captain's mind, and he loosened his grip on the rail.",
+      "started_at": "2026-12-07T17:48:04.431079+00:00",
+      "submitted_at": "2026-12-07T17:48:04.437151+00:00",
+      "turn_elapsed_seconds": 0.006072,
+      "hints": [
+        {
+          "hint_id": "e63bc50d-e2e9-46b7-87d5-afcf912c8d4a",
+          "session_id": "a3bfa95c-dda2-4ced-98e2-f78764284ca1",
+          "turn_id": 1,
+          "hint_type": "sensory",
+          "hint_text": "a cold drop of water on the neck",
+          "generation_source": "mock",
+          "provider": "mock",
+          "model": "offline-hints-v1",
+          "shown_at": "2026-12-07T17:48:04.433918+00:00",
+          "replaced_at": "2026-12-07T17:48:04.434864+00:00",
+          "display_order_in_turn": 1,
+          "outcome": "replaced",
+          "request_latency_seconds": 0.00022391602396965027
+        },
+        {
+          "hint_id": "e95e5d05-9277-4a60-94f8-3e6fe712ee34",
+          "session_id": "a3bfa95c-dda2-4ced-98e2-f78764284ca1",
+          "turn_id": 1,
+          "hint_type": "sensory",
+          "hint_text": "a sharp smell of bitter almonds",
+          "generation_source": "mock",
+          "provider": "mock",
+          "model": "offline-hints-v1",
+          "shown_at": "2026-12-07T17:48:04.434864+00:00",
+          "replaced_at": "2026-12-07T17:48:04.435922+00:00",
+          "display_order_in_turn": 2,
+          "outcome": "replaced",
+          "request_latency_seconds": 2.1249987185001373e-05
+        },
+        {
+          "hint_id": "2dda7903-bdc9-4a61-bed8-7b8138fcbd96",
+          "session_id": "a3bfa95c-dda2-4ced-98e2-f78764284ca1",
+          "turn_id": 1,
+          "hint_type": "sensory",
+          "hint_text": "the soft creak of wet timber",
+          "generation_source": "mock",
+          "provider": "mock",
+          "model": "offline-hints-v1",
+          "shown_at": "2026-12-07T17:48:04.435922+00:00",
+          "replaced_at": null,
+          "display_order_in_turn": 3,
+          "outcome": "adapted",
+          "request_latency_seconds": 1.8916092813014984e-05
+        }
+      ]
+    },
+    {
+      "session_id": "a3bfa95c-dda2-4ced-98e2-f78764284ca1",
+      "turn_id": 2,
+      "status": "completed",
+      "assigned_hint_type": "emotion",
+      "story_before": "The fishing boat slid into a bay thick with fog.\n\nThe creak became a whisper of warning in the captain's mind, and he loosened his grip on the rail.",
+      "final_hint_id": "77955ffd-2b1b-406f-8c27-e9717b52b2c4",
+      "user_text": "An unfamiliar guilt stirred in him as he whispered, \"We should never have come back.\"",
+      "usage_label": "used",
+      "swap_count": 0,
+      "story_after": "The fishing boat slid into a bay thick with fog.\n\nThe creak became a whisper of warning in the captain's mind, and he loosened his grip on the rail.\n\nAn unfamiliar guilt stirred in him as he whispered, \"We should never have come back.\"",
+      "started_at": "2026-12-07T17:48:04.437151+00:00",
+      "submitted_at": "2026-12-07T17:48:04.439877+00:00",
+      "turn_elapsed_seconds": 0.002726,
+      "hints": [
+        {
+          "hint_id": "77955ffd-2b1b-406f-8c27-e9717b52b2c4",
+          "session_id": "a3bfa95c-dda2-4ced-98e2-f78764284ca1",
+          "turn_id": 2,
+          "hint_type": "emotion",
+          "hint_text": "a sudden feeling of guilt",
+          "generation_source": "mock",
+          "provider": "mock",
+          "model": "offline-hints-v1",
+          "shown_at": "2026-12-07T17:48:04.438976+00:00",
+          "replaced_at": null,
+          "display_order_in_turn": 1,
+          "outcome": "used",
+          "request_latency_seconds": 1.4625489711761475e-05
+        }
+      ]
+    },
+    {
+      "session_id": "a3bfa95c-dda2-4ced-98e2-f78764284ca1",
+      "turn_id": 3,
+      "status": "completed",
+      "assigned_hint_type": "action",
+      "story_before": "The fishing boat slid into a bay thick with fog.\n\nThe creak became a whisper of warning in the captain's mind, and he loosened his grip on the rail.\n\nAn unfamiliar guilt stirred in him as he whispered, \"We should never have come back.\"",
+      "final_hint_id": "ca173cd6-61b3-4484-b9bc-522e1c1c5eda",
+      "user_text": "He cut the engine and listened, but the bay was completely silent.",
+      "usage_label": "not_used",
+      "swap_count": 0,
+      "story_after": "The fishing boat slid into a bay thick with fog.\n\nThe creak became a whisper of warning in the captain's mind, and he loosened his grip on the rail.\n\nAn unfamiliar guilt stirred in him as he whispered, \"We should never have come back.\"\n\nHe cut the engine and listened, but the bay was completely silent.",
+      "started_at": "2026-12-07T17:48:04.439877+00:00",
+      "submitted_at": "2026-12-07T17:48:04.442929+00:00",
+      "turn_elapsed_seconds": 0.003052,
+      "hints": [
+        {
+          "hint_id": "ca173cd6-61b3-4484-b9bc-522e1c1c5eda",
+          "session_id": "a3bfa95c-dda2-4ced-98e2-f78764284ca1",
+          "turn_id": 3,
+          "hint_type": "action",
+          "hint_text": "a hand reaching for the locked cabin door",
+          "generation_source": "mock",
+          "provider": "mock",
+          "model": "offline-hints-v1",
+          "shown_at": "2026-12-07T17:48:04.441620+00:00",
+          "replaced_at": null,
+          "display_order_in_turn": 1,
+          "outcome": "not_used",
+          "request_latency_seconds": 1.3375654816627502e-05
+        }
+      ]
+    }
+  ],
+  "metrics": [
+    {
+      "hint_type": "sensory",
+      "completed_turns": 1,
+      "used": 0,
+      "adapted": 1,
+      "not_used": 0,
+      "swaps": 2,
+      "final_hint_uptake_rate": 1.0,
+      "adaptation_rate": 1.0,
+      "nonuse_rate": 0.0,
+      "mean_swaps_per_turn": 2.0
+    },
+    {
+      "hint_type": "emotion",
+      "completed_turns": 1,
+      "used": 1,
+      "adapted": 0,
+      "not_used": 0,
+      "swaps": 0,
+      "final_hint_uptake_rate": 1.0,
+      "adaptation_rate": 0.0,
+      "nonuse_rate": 0.0,
+      "mean_swaps_per_turn": 0.0
+    },
+    {
+      "hint_type": "action",
+      "completed_turns": 1,
+      "used": 0,
+      "adapted": 0,
+      "not_used": 1,
+      "swaps": 0,
+      "final_hint_uptake_rate": 0.0,
+      "adaptation_rate": 0.0,
+      "nonuse_rate": 1.0,
+      "mean_swaps_per_turn": 0.0
+    }
+  ]
+}
