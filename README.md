@@ -6,8 +6,6 @@
 
 ![Writing interface](docs/assets/writing.jpg)
 
-队友第一次接手请先看 [HANDOFF.md](HANDOFF.md)：阅读顺序、本地接手步骤、代码修改入口、四人分工建议及 Git 协作方式。
-
 ## 本次范围与材料
 
 - pitch 提供核心互动方向：AI offers fragments，human writes，以及 use / adapt / skip / swap。
@@ -16,6 +14,42 @@
 - 研究指标按新需求使用 `final_hint_uptake_rate` 和 `turn_elapsed_seconds`。pitch 中早期的 acceptance/rejection、engagement time 用语不直接作为研究结论。
 
 当前实现包含单页写作、三类提示、换提示与最终使用方式、持久化记录、恢复、JSON/CSV 导出和简单计数。按最新要求，真实生成默认使用 Gemini API，模型为 `gemini-3.1-flash-lite`；新会话默认选择 live，仍保留明确标记的 mock 演示模式。P1 问卷与提示历史折叠面板未实现。
+
+## 项目结构（Folder structure）
+
+```text
+co-creative-storytelling/
+├── app.py                       # Streamlit UI and interaction flow
+├── config.py                    # Defaults and environment settings
+├── generation.py                # Gemini requests, mock hints, validation
+├── storage.py                   # SQLite, session recovery, exports, metrics
+├── styles.css                   # Page colors, fonts, and layout
+├── requirements.txt             # Python dependencies
+├── .env.example                 # Local configuration template
+├── .gitignore                   # Local files excluded from Git
+├── .gitattributes                # CSV whitespace rules
+├── .streamlit/
+│   └── config.toml              # Streamlit theme and server settings
+├── docs/
+│   └── assets/
+│       └── writing.jpg          # UI preview
+├── examples/
+│   └── demo-mock/
+│       ├── session.json         # Full demo session and hint history
+│       ├── turns.csv            # One row per turn
+│       └── hints.csv            # One row per hint exposure
+├── scripts/
+│   └── make_demo_export.py      # Generate isolated mock examples
+├── tests/
+│   ├── test_app.py              # Streamlit interaction tests
+│   ├── test_generation.py       # API protocol and hint validation tests
+│   └── test_storage.py          # Persistence, exports, and metrics tests
+├── README.md                    # Setup and configuration
+├── DEMO_GUIDE.md                # Demo walkthrough and offline fallback
+└── VALIDATION.md                # Verification results and known limits
+```
+
+本地使用的 `.env`、`.venv/`、`data/`、`output/` 和 `tmp/` 已被 Git 忽略，不随仓库同步。其中 `data/` 默认保存 SQLite 会话数据库，`output/` 可保存本地导出和验证日志。
 
 ## 安装与启动
 
