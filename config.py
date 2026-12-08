@@ -13,7 +13,8 @@ PROMPT_VERSION = "hint-phrase-v1"
 PROJECT_ROOT = Path(__file__).resolve().parent
 DEMO_OPENING = "The fishing boat slid into a bay thick with fog."
 HINT_TYPES = ("sensory", "emotion", "action")
-TURN_COUNTS = (3, 6)
+# TURN_COUNTS = (3, 6)
+TURN_COUNTS = (3, 4, 5, 6)
 MOCK_MODEL = "offline-hints-v1"
 GEMINI_MODEL = "gemini-3.1-flash-lite"
 GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta"
@@ -73,42 +74,52 @@ def get_settings() -> Settings:
     provider = os.getenv("LLM_PROVIDER", "gemini").strip().lower()
     if provider not in {"gemini", "openai"}:
         raise ValueError("LLM_PROVIDER must be gemini or openai.")
-    model = os.getenv("LLM_MODEL", GEMINI_MODEL if provider == "gemini" else "gpt-4.1-mini").strip()
+    model = os.getenv("LLM_MODEL", GEMINI_MODEL if provider ==
+                      "gemini" else "gpt-4.1-mini").strip()
     if not model:
         raise ValueError("LLM_MODEL must not be empty.")
     if provider == "gemini":
         base_url = os.getenv("LLM_BASE_URL", GEMINI_BASE_URL)
-        default_endpoint = base_url.rstrip("/") + "/models/" + quote(model, safe="") + ":generateContent"
+        default_endpoint = base_url.rstrip(
+            "/") + "/models/" + quote(model, safe="") + ":generateContent"
     else:
-        base_url = os.getenv("LLM_BASE_URL", os.getenv("OPENAI_BASE_URL", "https://api.openai.com/v1"))
+        base_url = os.getenv("LLM_BASE_URL", os.getenv(
+            "OPENAI_BASE_URL", "https://api.openai.com/v1"))
         default_endpoint = base_url.rstrip("/") + "/chat/completions"
-    endpoint = os.getenv("LLM_ENDPOINT", default_endpoint).replace("{model}", quote(model, safe=""))
+    endpoint = os.getenv("LLM_ENDPOINT", default_endpoint).replace(
+        "{model}", quote(model, safe=""))
     parsed = urlsplit(endpoint)
     if parsed.scheme not in {"https", "http"} or not parsed.netloc:
         raise ValueError("LLM_ENDPOINT must be an HTTP or HTTPS URL.")
     if parsed.username or parsed.password or parsed.query or parsed.fragment:
-        raise ValueError("LLM_ENDPOINT must not contain credentials, query parameters, or fragments.")
+        raise ValueError(
+            "LLM_ENDPOINT must not contain credentials, query parameters, or fragments.")
     source = os.getenv("COCREATIVE_DEFAULT_SOURCE", "live")
     if source not in {"mock", "live"}:
         raise ValueError("COCREATIVE_DEFAULT_SOURCE must be mock or live.")
-    schedule = tuple(item.strip() for item in os.getenv("COCREATIVE_HINT_ORDER", ",".join(HINT_TYPES)).split(","))
+    schedule = tuple(item.strip() for item in os.getenv(
+        "COCREATIVE_HINT_ORDER", ",".join(HINT_TYPES)).split(","))
     if len(schedule) != 3 or set(schedule) != set(HINT_TYPES):
-        raise ValueError("COCREATIVE_HINT_ORDER must list sensory, emotion, and action once each.")
+        raise ValueError(
+            "COCREATIVE_HINT_ORDER must list sensory, emotion, and action once each.")
     settings = Settings(
-        data_dir=Path(os.getenv("COCREATIVE_DATA_DIR", str(PROJECT_ROOT / "data"))).expanduser(),
+        data_dir=Path(os.getenv("COCREATIVE_DATA_DIR", str(
+            PROJECT_ROOT / "data"))).expanduser(),
         default_source=source,
         provider=provider,
         model=model,
         endpoint=endpoint,
         temperature=float(os.getenv("LLM_TEMPERATURE", "0.8")),
-        max_completion_tokens=int(os.getenv("LLM_MAX_COMPLETION_TOKENS", "120")),
+        max_completion_tokens=int(
+            os.getenv("LLM_MAX_COMPLETION_TOKENS", "120")),
         timeout_seconds=float(os.getenv("LLM_TIMEOUT_SECONDS", "20")),
         max_story_chars=int(os.getenv("COCREATIVE_MAX_OPENING_CHARS", "1000")),
         max_text_chars=int(os.getenv("COCREATIVE_MAX_TEXT_CHARS", "1000")),
         hint_schedule=schedule,
     )
     if not 0 <= settings.temperature <= 2 or not 1 <= settings.max_completion_tokens <= 4096:
-        raise ValueError("Check LLM_TEMPERATURE and LLM_MAX_COMPLETION_TOKENS.")
+        raise ValueError(
+            "Check LLM_TEMPERATURE and LLM_MAX_COMPLETION_TOKENS.")
     if not 0 < settings.timeout_seconds <= 120 or min(settings.max_story_chars, settings.max_text_chars) < 1:
         raise ValueError("Timeout and text limits must be positive.")
     return settings
@@ -119,10 +130,15 @@ def session_config(source: str, turn_count: int, *, settings: Settings | None = 
     settings = settings or get_settings()
     if source not in {"live", "mock"}:
         raise ValueError("Choose live or mock before starting.")
+    # if turn_count not in TURN_COUNTS:
+    #     raise ValueError("The demo supports 3 or 6 rounds.")
     if turn_count not in TURN_COUNTS:
-        raise ValueError("The demo supports 3 or 6 rounds.")
+        raise ValueError("The demo supports 3, 4, 5, or 6 rounds.")
+
+    schedule = list(settings.hint_schedule)
     return {
-        "hint_schedule": list(settings.hint_schedule) * (turn_count // 3),
+        # "hint_schedule": list(settings.hint_schedule) * (turn_count // 3),
+        "hint_schedule": [schedule[i % len(schedule)] for i in range(turn_count)],
         "planned_turn_count": turn_count,
         "generation_source": source,
         "provider": settings.provider if source == "live" else "mock",

@@ -1,11 +1,19 @@
 :root {
-    --paper: #f4f0e7;
-    --page: #fffcf5;
-    --ink: #292923;
-    --terracotta: #8d4937;
-    --olive: #68705b;
-    --line: #d8d2c6;
-    --sidebar: #eae6dc;
+    --paper: #ebf0f2;
+    --page: #f7f9fa;
+    --ink: #2b3338;
+    --terracotta: #5a768d;
+    --olive: #5d6a73;
+    --line: #ccd5da;
+    --sidebar: #e1e7eb;
+    --morandi-rose: #9e7b76;
+    --morandi-primary-hover: #486074;
+    --morandi-btn-hover: #dfe6ea;
+    --morandi-disabled-bg: #dce2e6;
+    --morandi-disabled-border: #c5cfd5;
+    --morandi-disabled-ink: #7d8992;
+    --morandi-placeholder: #6e7b84;
+    --morandi-btn-border: #9aa7b0;
 }
 
 .stApp {
@@ -55,7 +63,7 @@
 }
 
 .mode-tag { border: 1px solid var(--olive); color: var(--olive); padding: 0.18rem 0.5rem; border-radius: 2px; font-weight: 600; }
-.mode-tag.offline { border-color: var(--terracotta); color: var(--terracotta); }
+.mode-tag.offline { border-color: var(--morandi-rose); color: var(--morandi-rose); }
 .editor-note { border-left: 2px solid var(--olive); padding: 0.55rem 0.9rem; color: var(--olive); font-size: 0.9rem; line-height: 1.65; }
 
 .story-paper {
@@ -88,13 +96,13 @@
     padding: 14px 16px;
 }
 
-[data-testid="stTextArea"] textarea::placeholder { color: #747267; opacity: 1; }
+[data-testid="stTextArea"] textarea::placeholder { color: var(--morandi-placeholder); opacity: 1; }
 [data-testid="stTextArea"] [data-baseweb="textarea"],
 [data-testid="stTextInput"] [data-baseweb="input"] { border-radius: 2px; box-shadow: none; }
 
 [data-testid="stButton"] button, [data-testid="stDownloadButton"] button {
     background: transparent;
-    border: 1px solid #aaa596;
+    border: 1px solid var(--morandi-btn-border);
     border-radius: 3px;
     color: var(--ink);
     box-shadow: none;
@@ -102,10 +110,10 @@
 }
 
 [data-testid="stButton"] button:hover:not(:disabled),
-[data-testid="stDownloadButton"] button:hover:not(:disabled) { background: #ebe5d8; border-color: var(--ink); color: var(--ink); }
-.st-key-start button, .st-key-submit button { background: var(--terracotta); border-color: var(--terracotta); color: #fffdf8; }
-.st-key-start button:hover:not(:disabled), .st-key-submit button:hover:not(:disabled) { background: #763b2c; border-color: #763b2c; color: #fffdf8; }
-.st-key-start button:disabled, .st-key-submit button:disabled { background: #e6ddd1; border-color: #d8cbbc; color: #746b5d; }
+[data-testid="stDownloadButton"] button:hover:not(:disabled) { background: var(--morandi-btn-hover); border-color: var(--ink); color: var(--ink); }
+.st-key-start button, .st-key-submit button { background: var(--terracotta); border-color: var(--terracotta); color: #ffffff; }
+.st-key-start button:hover:not(:disabled), .st-key-submit button:hover:not(:disabled) { background: var(--morandi-primary-hover); border-color: var(--morandi-primary-hover); color: #ffffff; }
+.st-key-start button:disabled, .st-key-submit button:disabled { background: var(--morandi-disabled-bg); border-color: var(--morandi-disabled-border); color: var(--morandi-disabled-ink); }
 button:focus-visible { outline: 2px solid var(--olive); outline-offset: 3px; }
 [data-testid="stExpander"] details { background: transparent; border-color: var(--line); border-radius: 3px; }
 [data-testid="stCaptionContainer"] { color: var(--olive); }

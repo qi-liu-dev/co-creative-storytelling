@@ -10,11 +10,13 @@ from generation import GenerationError, generate_hint
 from storage import Storage
 
 
-st.set_page_config(page_title="Co-Creative Storytelling", page_icon="✍️", layout="wide")
+st.set_page_config(page_title="Co-Creative Storytelling",
+                   page_icon="✍️", layout="wide")
 try:
     settings = get_settings()
 except (ValueError, OSError):
-    st.error("Configuration error. Check the values in your local .env file, then restart the app.")
+    st.error(
+        "Configuration error. Check the values in your local .env file, then restart the app.")
     st.stop()
 store = Storage(settings.data_dir / "stories.sqlite3")
 
@@ -61,8 +63,10 @@ def start_session():
         st.session_state["notice"] = "Please write a story opening first."
         return
     try:
-        config = session_config(st.session_state["source"], st.session_state["turn_count"])
-        sid = store.create_session(opening, st.session_state.get("participant_code", ""), config)
+        config = session_config(
+            st.session_state["source"], st.session_state["turn_count"])
+        sid = store.create_session(
+            opening, st.session_state.get("participant_code", ""), config)
     except ValueError as exc:
         st.session_state["notice"] = str(exc)
         return
@@ -152,7 +156,8 @@ def process_generation():
         return
     try:
         session = store.get_session(request["session_id"])
-        turn = next(t for t in session["turns"] if t["turn_id"] == request["turn_id"])
+        turn = next(t for t in session["turns"]
+                    if t["turn_id"] == request["turn_id"])
         with st.spinner("Finding a small hint for your story…"):
             result = generate_hint(
                 turn["story_before"], turn["assigned_hint_type"],
@@ -160,7 +165,8 @@ def process_generation():
             )
             store.add_hint(
                 request["session_id"], request["turn_id"], result["hint_text"],
-                result.get("request_latency_seconds"), request["expected_hint_id"],
+                result.get(
+                    "request_latency_seconds"), request["expected_hint_id"],
             )
         st.session_state["reset_usage_next_run"] = True
         if request["expected_hint_id"] and st.session_state.get("draft", "").strip():
@@ -186,9 +192,12 @@ def export_panel(session):
         questionnaire = store.get_questionnaire(session["session_id"])
 
         downloads = [
-            ("session.json", store.export_json(session["session_id"]), "application/json"),
-            ("turns.csv", store.export_csv(session["session_id"], "turns"), "text/csv"),
-            ("hints.csv", store.export_csv(session["session_id"], "hints"), "text/csv"),
+            ("session.json", store.export_json(
+                session["session_id"]), "application/json"),
+            ("turns.csv", store.export_csv(
+                session["session_id"], "turns"), "text/csv"),
+            ("hints.csv", store.export_csv(
+                session["session_id"], "hints"), "text/csv"),
         ]
 
         if questionnaire is not None:
@@ -250,33 +259,47 @@ if "bootstrapped" not in st.session_state:
         except KeyError:
             st.session_state["notice"] = "Session not found. Start a new story or check the session ID."
 
-session = store.get_session(st.session_state["session_id"]) if st.session_state["session_id"] else None
+session = store.get_session(
+    st.session_state["session_id"]) if st.session_state["session_id"] else None
 busy = st.session_state["busy"]
 
 with st.sidebar:
     st.markdown("### Writing desk")
     st.caption("Group 2 · Computational Creativity")
-    st.checkbox("Show hint category", key="show_category", value=False, disabled=busy)
+    st.checkbox("Show hint category", key="show_category",
+                value=False, disabled=busy)
     with st.expander("Demo settings", expanded=not bool(session)):
         if session:
             st.caption("Settings are locked for this session.")
-            st.write(f"{session['planned_turn_count']} rounds · {session['generation_source']}")
+            st.write(
+                f"{session['planned_turn_count']} rounds · {session['generation_source']}")
         else:
             st.selectbox("Hint source", ["mock", "live"], key="source",
                          index=0 if settings.default_source == "mock" else 1,
                          format_func=lambda s: "Offline demo (mock)" if s == "mock" else "Live model",
                          disabled=busy)
-            st.selectbox("Number of rounds", [3, 6], key="turn_count", disabled=busy)
-            st.caption(f"Demo order: {' → '.join(settings.hint_schedule)}, repeated for six rounds.")
-            st.caption("All sessions in this prototype are marked as demo data.")
+            # st.selectbox("Number of rounds", [3, 6], key="turn_count", disabled=busy)
+            # st.caption(f"Demo order: {' → '.join(settings.hint_schedule)}, repeated for six rounds.")
+            turn_options = [3, 4, 5, 6]
+            st.selectbox("Number of rounds", turn_options,
+                         key="turn_count", disabled=busy)
+            selected_rounds = st.session_state.get(
+                "turn_count", turn_options[0])
+            st.caption(
+                f"Demo order: {' → '.join(settings.hint_schedule)}, repeated across {selected_rounds} rounds.")
+            st.caption(
+                "All sessions in this prototype are marked as demo data.")
             if st.session_state.get("source") == "live" and not settings.api_key_configured:
-                st.warning("Live generation is not configured. Add an API key to your local .env file and restart.")
+                st.warning(
+                    "Live generation is not configured. Add an API key to your local .env file and restart.")
     with st.expander("Resume a saved session"):
         st.text_input("Session ID", key="resume_id", disabled=busy)
-        st.button("Resume session", key="resume", on_click=resume, disabled=busy)
+        st.button("Resume session", key="resume",
+                  on_click=resume, disabled=busy)
         recent = store.list_sessions()[:8]
         for item in recent:
-            st.caption(f"{item['session_id']} · {item['status']} · {item['generation_source']}")
+            st.caption(
+                f"{item['session_id']} · {item['status']} · {item['generation_source']}")
     if session:
         st.caption("Keep this ID or bookmark the page to resume:")
         st.code(session["session_id"], language=None)
@@ -291,9 +314,11 @@ st.markdown(
     '<span>A writing study</span></div>', unsafe_allow_html=True,
 )
 st.title("Co-Creative Storytelling")
-st.markdown('<p class="deck">The AI offers a hint. You write the story.</p>', unsafe_allow_html=True)
+st.markdown('<p class="deck">The AI offers a hint. You write the story.</p>',
+            unsafe_allow_html=True)
 
-source = session["generation_source"] if session else st.session_state.get("source", settings.default_source)
+source = session["generation_source"] if session else st.session_state.get(
+    "source", settings.default_source)
 if source == "mock":
     st.markdown(
         '<div class="mode-line" role="status"><span class="mode-tag offline">Offline demo</span>'
@@ -315,8 +340,10 @@ if not session:
         st.subheader("Every story starts somewhere.")
         st.text_area("Your story opening", key="opening", height=170,
                      max_chars=settings.max_story_chars, placeholder="Write one to three sentences…")
-        st.button("Use fishing boat example", key="example", on_click=load_example)
-        st.text_input("Anonymous participant code (optional)", key="participant_code", max_chars=80)
+        st.button("Use fishing boat example",
+                  key="example", on_click=load_example)
+        st.text_input("Anonymous participant code (optional)",
+                      key="participant_code", max_chars=80)
         st.button("Start writing", type="primary", key="start", on_click=start_session,
                   disabled=not st.session_state.get("opening", "").strip())
     with right:
@@ -325,14 +352,19 @@ if not session:
             '<p class="opening-question">Can a hint from AI change what you write next?</p>',
             unsafe_allow_html=True,
         )
-        st.write("You will see one short hint each round. Use its main idea, change it, or follow your own direction.")
-        st.write("Want another possibility? Get another hint before submitting your next line.")
-        st.caption("Hints stay separate from the story. Only the words you submit become part of it.")
+        st.write(
+            "You will see one short hint each round. Use its main idea, change it, or follow your own direction.")
+        st.write(
+            "Want another possibility? Get another hint before submitting your next line.")
+        st.caption(
+            "Hints stay separate from the story. Only the words you submit become part of it.")
 elif session["status"] == "completed":
     st.success("Your story is complete.")
     st.subheader("Your story")
-    st.markdown(f'<div class="story-paper">{escape(session["final_story"])}</div>', unsafe_allow_html=True)
-    st.write(f"{session['planned_turn_count']} rounds completed. Your story and hint history are saved.")
+    st.markdown(
+        f'<div class="story-paper">{escape(session["final_story"])}</div>', unsafe_allow_html=True)
+    st.write(
+        f"{session['planned_turn_count']} rounds completed. Your story and hint history are saved.")
     questionnaire = store.get_questionnaire(session["session_id"])
 
     if questionnaire is None:
@@ -409,27 +441,33 @@ else:
     left, right = st.columns([1.7, 1], gap="large")
     with left:
         st.subheader("Your story")
-        st.markdown(f'<div class="story-paper">{escape(session["final_story"])}</div>', unsafe_allow_html=True)
+        st.markdown(
+            f'<div class="story-paper">{escape(session["final_story"])}</div>', unsafe_allow_html=True)
         st.text_area("Write what happens next", key="draft", height=160,
                      max_chars=session["config"]["max_text_chars"],
                      placeholder="Write the next one or two sentences…", disabled=busy)
         st.radio("How did you use the current hint?", list(USAGE), key="usage", index=None,
                  format_func=USAGE.get, disabled=busy or not hint)
         if not st.session_state.get("usage"):
-            st.caption("Choose how you used the current hint before submitting.")
-        valid = bool(hint and st.session_state.get("draft", "").strip() and st.session_state.get("usage"))
+            st.caption(
+                "Choose how you used the current hint before submitting.")
+        valid = bool(hint and st.session_state.get(
+            "draft", "").strip() and st.session_state.get("usage"))
         st.button("Finish story" if turn["turn_id"] == session["planned_turn_count"] else "Submit & continue",
                   type="primary", key="submit", on_click=submit,
-                  args=(session["session_id"], turn["turn_id"], hint["hint_id"] if hint else None),
+                  args=(session["session_id"], turn["turn_id"],
+                        hint["hint_id"] if hint else None),
                   disabled=busy or not valid, width="stretch")
     with right:
         st.subheader("AI hint")
         if st.session_state.get("show_category"):
             st.caption(f"{turn['assigned_hint_type'].capitalize()} hint")
         if hint:
-            st.markdown(f'<div class="hint-paper">{escape(hint["hint_text"])}</div>', unsafe_allow_html=True)
+            st.markdown(
+                f'<div class="hint-paper">{escape(hint["hint_text"])}</div>', unsafe_allow_html=True)
             st.button("Get another hint", key="swap", on_click=change_hint,
-                      args=(session["session_id"], turn["turn_id"], hint["hint_id"]),
+                      args=(session["session_id"],
+                            turn["turn_id"], hint["hint_id"]),
                       disabled=busy, width="stretch")
             st.caption("A hint is a possibility. You decide what happens.")
         else:
@@ -442,4 +480,3 @@ else:
     export_panel(session)
 
 process_generation()
-
