@@ -183,16 +183,33 @@ def export_panel(session):
             f"{session['status'].capitalize()} · {session['generation_source']} · "
             f"{'Demo data' if session['is_demo'] else 'Non-demo data'}"
         )
-        a, b, c = st.columns(3)
-        for column, filename, content, mime in (
-            (a, "session.json", store.export_json(session["session_id"]), "application/json"),
-            (b, "turns.csv", store.export_csv(session["session_id"], "turns"), "text/csv"),
-            (c, "hints.csv", store.export_csv(session["session_id"], "hints"), "text/csv"),
-        ):
+        questionnaire = store.get_questionnaire(session["session_id"])
+
+        downloads = [
+            ("session.json", store.export_json(session["session_id"]), "application/json"),
+            ("turns.csv", store.export_csv(session["session_id"], "turns"), "text/csv"),
+            ("hints.csv", store.export_csv(session["session_id"], "hints"), "text/csv"),
+        ]
+
+        if questionnaire is not None:
+            downloads.append((
+                "questionnaire.csv",
+                store.export_csv(session["session_id"], "questionnaire"),
+                "text/csv",
+            ))
+
+        columns = st.columns(len(downloads))
+
+        for column, (filename, content, mime) in zip(columns, downloads):
             column.download_button(
-                f"Download {filename}", content.encode("utf-8"), file_name=filename,
-                mime=mime, key=f"download_{filename}", on_click="ignore",
-                disabled=st.session_state.get("busy", False), width="stretch",
+                f"Download {filename}",
+                content.encode("utf-8"),
+                file_name=filename,
+                mime=mime,
+                key=f"download_{filename}",
+                on_click="ignore",
+                disabled=st.session_state.get("busy", False),
+                width="stretch",
             )
         rows = []
         for item in store.metrics(session["session_id"]):
@@ -316,6 +333,73 @@ elif session["status"] == "completed":
     st.subheader("Your story")
     st.markdown(f'<div class="story-paper">{escape(session["final_story"])}</div>', unsafe_allow_html=True)
     st.write(f"{session['planned_turn_count']} rounds completed. Your story and hint history are saved.")
+    questionnaire = store.get_questionnaire(session["session_id"])
+
+    if questionnaire is None:
+        st.divider()
+        st.subheader("Post-session Questionnaire")
+        st.write(
+            "Please indicate how much each type of AI hint "
+            "influenced what you wrote next."
+        )
+
+        scale = {
+            1: "Strongly disagree",
+            2: "Disagree",
+            3: "Neither agree nor disagree",
+            4: "Agree",
+            5: "Strongly agree",
+        }
+
+        with st.form(key=f"questionnaire_{session['session_id']}"):
+            sensory = st.radio(
+                "1. The sensory hints influenced what I wrote next.",
+                options=list(scale),
+                format_func=lambda x: f"{x} – {scale[x]}",
+                index=None,
+                horizontal=True,
+            )
+
+            emotion = st.radio(
+                "2. The emotion hints influenced what I wrote next.",
+                options=list(scale),
+                format_func=lambda x: f"{x} – {scale[x]}",
+                index=None,
+                horizontal=True,
+            )
+
+            action = st.radio(
+                "3. The action hints influenced what I wrote next.",
+                options=list(scale),
+                format_func=lambda x: f"{x} – {scale[x]}",
+                index=None,
+                horizontal=True,
+            )
+
+            submitted = st.form_submit_button(
+                "Submit questionnaire",
+                type="primary",
+                width="stretch",
+            )
+
+        if submitted:
+            answers = {
+                "sensory_influence": sensory,
+                "emotion_influence": emotion,
+                "action_influence": action,
+            }
+
+            try:
+                store.save_questionnaire(
+                    session["session_id"], answers
+                )
+                st.rerun()
+            except ValueError as exc:
+                st.error(str(exc))
+
+    else:
+        st.success("Thank you for completing the questionnaire.")
+
     export_panel(session)
 else:
     turn = current_turn(session)

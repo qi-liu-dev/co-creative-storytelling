@@ -119,6 +119,17 @@ class Storage:
                 );
                 CREATE UNIQUE INDEX IF NOT EXISTS one_current_hint
                 ON hints(session_id, turn_id) WHERE outcome = 'current';
+                CREATE TABLE IF NOT EXISTS questionnaires (
+                    session_id TEXT PRIMARY KEY
+                        REFERENCES sessions(session_id),
+                    sensory_influence INTEGER NOT NULL
+                        CHECK(sensory_influence BETWEEN 1 AND 5),
+                    emotion_influence INTEGER NOT NULL
+                        CHECK(emotion_influence BETWEEN 1 AND 5),
+                    action_influence INTEGER NOT NULL
+                        CHECK(action_influence BETWEEN 1 AND 5),
+                    submitted_at TEXT NOT NULL
+            );     
             """)
         finally:
             conn.close()
@@ -224,6 +235,44 @@ class Storage:
     def get_session(self, session_id):
         with self._connection() as conn:
             return self._full_session(conn, session_id)
+
+    def get_questionnaire(self, session_id):
+        with self._connection() as conn:
+            row = conn.execute(
+                "SELECT * FROM questionnaires WHERE session_id=?",
+                (session_id,)
+            ).fetchone()
+            return dict(row) if row else None
+
+    def save_questionnaire(self, session_id, answers):
+        fields = (
+            "sensory_influence",
+            "emotion_influence",
+            "action_influence",
+        )
+
+        for field in fields:
+            value = answers.get(field)
+            if type(value) is not int or not 1 <= value <= 5:
+                raise ValueError("Please answer all three questions.")
+
+        with self._connection(write=True) as conn:
+            session = self._session(conn, session_id)
+
+            if session["status"] != "completed":
+                raise ValueError("The story must be completed first.")
+
+            conn.execute("""
+                         INSERT INTO questionnaires (session_id, sensory_influence,
+                                                     emotion_influence, action_influence, submitted_at)
+                         VALUES (?, ?, ?, ?, ?) ON CONFLICT(session_id) DO NOTHING
+                         """, (
+                             session_id,
+                             answers["sensory_influence"],
+                             answers["emotion_influence"],
+                             answers["action_influence"],
+                             _now(),
+                         ))
 
     def list_sessions(self):
         with self._connection() as conn:
@@ -361,8 +410,18 @@ class Storage:
                 "display_order_in_turn", "outcome", "request_latency_seconds",
             ]
             records = [hint for turn in session["turns"] for hint in turn["hints"]]
+        elif kind == "questionnaire":
+            questionnaire = self.get_questionnaire(session_id)
+
+            fields = common + [
+                "sensory_influence",
+                "emotion_influence",
+                "action_influence",
+                "submitted_at",
+            ]
+            records = [questionnaire] if questionnaire else []
         else:
-            raise ValueError("CSV kind must be turns or hints.")
+            raise ValueError("CSV kind must be turns, hints, or questionnaire.")
         stream = io.StringIO(newline="")
         writer = csv.DictWriter(stream, fieldnames=fields, extrasaction="ignore")
         writer.writeheader()
