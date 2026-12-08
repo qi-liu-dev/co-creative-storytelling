@@ -13,7 +13,7 @@ The author submits a story opening, and the AI provides one short English hint p
 - The current task is to inspect the existing project and develop the Wednesday P0 demo according to `CoCreative_Demo_Codex_Requirements.txt`. Upon initial inspection, the working directory was empty with no existing application, README, AGENTS.md, or Git modifications to reuse; no teammate files were overwritten.
 - Research metrics follow the updated specifications: `final_hint_uptake_rate` and `turn_elapsed_seconds`. Early terminology from the pitch (such as acceptance/rejection or engagement time) is not used directly as research conclusions.
 
-The current implementation includes single-page writing, three hint categories, hint swapping and final usage labeling, persistent storage, session recovery, JSON/CSV exports, and basic metrics. Per the latest requirements, live generation defaults to the Gemini API using `gemini-3.1-flash-lite`; new sessions default to live mode while retaining an explicitly labeled mock demo mode. P1 post-task questionnaires and the collapsible hint history panel are not yet implemented.
+The current implementation includes single-page writing, three hint categories, hint swapping and final usage labeling, persistent storage, session recovery, JSON/CSV exports, and basic metrics. Per the latest requirements, live generation defaults to the Gemini API using `gemini-3.5-flash-lite`; new sessions default to live mode while retaining an explicitly labeled mock demo mode. P1 post-task questionnaires and the collapsible hint history panel are not yet implemented.
 
 ## Folder Structure
 
