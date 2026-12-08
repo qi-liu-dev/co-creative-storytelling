@@ -448,3 +448,4 @@ class Storage:
             item["mean_swaps_per_turn"] = item["swaps"] / count if count else None
             result.append(item)
         return result
+

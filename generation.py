@@ -221,3 +221,4 @@ def generate_hint(story_context: str, requested_hint_type: str, previous_hints_t
             print(f"\n[Gemini Response Error] {type(exc).__name__}: {exc}\n")
             failure = "The model did not return a valid short hint. Please retry."
     raise GenerationError(failure)
+
