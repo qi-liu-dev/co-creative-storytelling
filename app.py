@@ -385,7 +385,7 @@ elif session["status"] == "completed":
 
         with st.form(key=f"questionnaire_{session['session_id']}"):
             sensory = st.radio(
-                "1. The sensory hints influenced what I wrote next.",
+                "1. The AI hints gave me new ideas for the story.",
                 options=list(scale),
                 format_func=lambda x: f"{x} – {scale[x]}",
                 index=None,
@@ -393,7 +393,7 @@ elif session["status"] == "completed":
             )
 
             emotion = st.radio(
-                "2. The emotion hints influenced what I wrote next.",
+                "2. I felt in control of how the story developed.",
                 options=list(scale),
                 format_func=lambda x: f"{x} – {scale[x]}",
                 index=None,
@@ -401,7 +401,7 @@ elif session["status"] == "completed":
             )
 
             action = st.radio(
-                "3. The action hints influenced what I wrote next.",
+                "3. The story felt like my own work.",
                 options=list(scale),
                 format_func=lambda x: f"{x} – {scale[x]}",
                 index=None,
