@@ -4,7 +4,7 @@ A locally run interactive story-writing prototype: **The AI offers a hint. You w
 
 The author submits a story opening, and the AI provides one short English hint per turn. The author can swap hints, write the continuation themselves, and select `Used`, `Adapted`, or `Not used`. Only text submitted by the author enters the story. Built with Python, Streamlit, and SQLite, with an English user interface.
 
-![Writing interface](docs/assets/writing.jpg)
+![Writing interface](docs/assets/writing.png)
 
 ## Scope and Materials
 
@@ -32,7 +32,8 @@ co-creative-storytelling/
 │   └── config.toml              # Streamlit theme and server settings
 ├── docs/
 │   └── assets/
-│       └── writing.jpg          # UI preview
+│       ├── writing.png          # UI preview
+│       └── writing.jpg          # Earlier validation screenshot
 ├── examples/
 │   └── demo-mock/
 │       ├── session.json         # Full demo session and hint history
