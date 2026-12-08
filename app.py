@@ -158,10 +158,19 @@ def process_generation():
         session = store.get_session(request["session_id"])
         turn = next(t for t in session["turns"]
                     if t["turn_id"] == request["turn_id"])
-        with st.spinner("Finding a small hint for your story…"):
+        # with st.spinner("Finding a small hint for your story…"):
+        #     result = generate_hint(
+        #         turn["story_before"], turn["assigned_hint_type"],
+        #         [h["hint_text"] for h in turn["hints"]], session["config"],
+        #     )
+        with st.spinner("Finding a small hint for your story."):
             result = generate_hint(
-                turn["story_before"], turn["assigned_hint_type"],
-                [h["hint_text"] for h in turn["hints"]], session["config"],
+                turn["story_before"],
+                turn["assigned_hint_type"],
+                [h["hint_text"] for h in turn["hints"]],
+                session["config"],
+                turn_id=turn["turn_id"],
+                planned_turn_count=session["planned_turn_count"],
             )
             store.add_hint(
                 request["session_id"], request["turn_id"], result["hint_text"],
