@@ -30,7 +30,8 @@ def _safe_config(config):
         "timeout_seconds",
     )
     saved = {key: config[key] for key in keys if key in config}
-    parameter_keys = ("temperature", "top_p", "max_tokens", "max_output_tokens", "max_completion_tokens", "seed")
+    parameter_keys = ("temperature", "top_p", "max_tokens",
+                      "max_output_tokens", "max_completion_tokens", "seed")
     saved["generation_params"] = {
         key: value for key, value in config.get("generation_params", {}).items()
         if key in parameter_keys
@@ -42,7 +43,8 @@ def _safe_config(config):
             host = f"[{host}]"
         if endpoint.port:
             host += f":{endpoint.port}"
-        saved["endpoint"] = urlunsplit((endpoint.scheme, host, endpoint.path, "", ""))
+        saved["endpoint"] = urlunsplit(
+            (endpoint.scheme, host, endpoint.path, "", ""))
     return saved
 
 
@@ -56,7 +58,8 @@ class Storage:
             self._uri = True
             self._keeper = self._connect()
         else:
-            Path(self.db_path).expanduser().resolve().parent.mkdir(parents=True, exist_ok=True)
+            Path(self.db_path).expanduser().resolve(
+            ).parent.mkdir(parents=True, exist_ok=True)
             self.db_path = str(Path(self.db_path).expanduser().resolve())
         conn = self._connect()
         try:
@@ -129,8 +132,17 @@ class Storage:
                     action_influence INTEGER NOT NULL
                         CHECK(action_influence BETWEEN 1 AND 5),
                     submitted_at TEXT NOT NULL
-            );     
+            );  
+                     
             """)
+            cols = {
+                row["name"]
+                for row in conn.execute("PRAGMA table_info(questionnaires)").fetchall()
+            }
+            if "open_question" not in cols:
+                conn.execute(
+                    "ALTER TABLE questionnaires ADD COLUMN open_question TEXT NOT NULL DEFAULT ''"
+                )
         finally:
             conn.close()
 
@@ -155,7 +167,8 @@ class Storage:
 
     @staticmethod
     def _session(conn, session_id):
-        row = conn.execute("SELECT * FROM sessions WHERE session_id=?", (session_id,)).fetchone()
+        row = conn.execute(
+            "SELECT * FROM sessions WHERE session_id=?", (session_id,)).fetchone()
         if row is None:
             raise KeyError("Session not found.")
         result = dict(row)
@@ -167,7 +180,8 @@ class Storage:
     @staticmethod
     def _turn(conn, session_id, turn_id):
         row = conn.execute(
-            "SELECT * FROM turns WHERE session_id=? AND turn_id=?", (session_id, turn_id)
+            "SELECT * FROM turns WHERE session_id=? AND turn_id=?", (
+                session_id, turn_id)
         ).fetchone()
         if row is None:
             raise ValueError("Round not found.")
@@ -198,7 +212,8 @@ class Storage:
         config = _safe_config(config)
         schedule = config.get("hint_schedule", list(HINT_TYPES))
         if not isinstance(schedule, (list, tuple)) or not schedule or any(x not in HINT_TYPES for x in schedule):
-            raise ValueError("Choose a non-empty schedule of sensory, emotion, and action hints.")
+            raise ValueError(
+                "Choose a non-empty schedule of sensory, emotion, and action hints.")
         if len(initial_story) > config.get("max_story_chars", 2000):
             raise ValueError("The story opening is too long.")
         source = config.get("generation_source", "mock")
@@ -215,16 +230,20 @@ class Storage:
         if participant_code is not None:
             participant_code = str(participant_code).strip() or None
             if participant_code and len(participant_code) > 100:
-                raise ValueError("Participant code must be at most 100 characters.")
+                raise ValueError(
+                    "Participant code must be at most 100 characters.")
         session_id, timestamp = str(uuid.uuid4()), _now()
         with self._connection(write=True) as conn:
             conn.execute("""
                 INSERT INTO sessions VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
             """, (
                 session_id, participant_code, int(config["is_demo"]), "active",
-                initial_story, initial_story, json.dumps(schedule), len(schedule), 1,
-                source, config["provider"], config["model"], json.dumps(config["generation_params"]),
-                config["app_version"], config["prompt_version"], json.dumps(config), timestamp, None,
+                initial_story, initial_story, json.dumps(
+                    schedule), len(schedule), 1,
+                source, config["provider"], config["model"], json.dumps(
+                    config["generation_params"]),
+                config["app_version"], config["prompt_version"], json.dumps(
+                    config), timestamp, None,
             ))
             conn.execute("""
                 INSERT INTO turns(session_id, turn_id, status, assigned_hint_type, story_before, started_at)
@@ -256,6 +275,15 @@ class Storage:
             if type(value) is not int or not 1 <= value <= 5:
                 raise ValueError("Please answer all three questions.")
 
+        open_text = answers.get("open_question", "")
+        if open_text is None:
+            open_text = ""
+        if not isinstance(open_text, str):
+            raise ValueError("Invalid open question answer.")
+        open_text = open_text.strip()
+        if len(open_text) > 2000:
+            raise ValueError("Your answer is too long.")
+
         with self._connection(write=True) as conn:
             session = self._session(conn, session_id)
 
@@ -263,16 +291,20 @@ class Storage:
                 raise ValueError("The story must be completed first.")
 
             conn.execute("""
-                         INSERT INTO questionnaires (session_id, sensory_influence,
-                                                     emotion_influence, action_influence, submitted_at)
-                         VALUES (?, ?, ?, ?, ?) ON CONFLICT(session_id) DO NOTHING
-                         """, (
-                             session_id,
-                             answers["sensory_influence"],
-                             answers["emotion_influence"],
-                             answers["action_influence"],
-                             _now(),
-                         ))
+                INSERT INTO questionnaires (
+                    session_id, sensory_influence,
+                    emotion_influence, action_influence, open_question, submitted_at
+                )
+                VALUES (?, ?, ?, ?, ?, ?)
+                ON CONFLICT(session_id) DO NOTHING
+            """, (
+                session_id,
+                answers["sensory_influence"],
+                answers["emotion_influence"],
+                answers["action_influence"],
+                open_text,
+                _now(),
+            ))
 
     def list_sessions(self):
         with self._connection() as conn:
@@ -289,14 +321,16 @@ class Storage:
             session = self._session(conn, session_id)
             turn = self._turn(conn, session_id, turn_id)
             if session["status"] != "active" or session["current_turn_id"] != turn_id or turn["status"] == "completed":
-                raise ValueError("This round is no longer active. Reload the saved session.")
+                raise ValueError(
+                    "This round is no longer active. Reload the saved session.")
             current = conn.execute(
                 "SELECT * FROM hints WHERE session_id=? AND turn_id=? AND outcome='current'",
                 (session_id, turn_id),
             ).fetchone()
             current_id = current["hint_id"] if current else None
             if expected_hint_id != current_id:
-                raise ValueError("The hint changed in another request. Reload the saved session.")
+                raise ValueError(
+                    "The hint changed in another request. Reload the saved session.")
             duplicate = conn.execute(
                 "SELECT 1 FROM hints WHERE session_id=? AND turn_id=? AND normalized_text=?",
                 (session_id, turn_id, normalized),
@@ -323,7 +357,8 @@ class Storage:
                 "UPDATE turns SET status='writing', swap_count=? WHERE session_id=? AND turn_id=?",
                 (order - 1, session_id, turn_id),
             )
-            row = conn.execute("SELECT * FROM hints WHERE hint_id=?", (hint_id,)).fetchone()
+            row = conn.execute(
+                "SELECT * FROM hints WHERE hint_id=?", (hint_id,)).fetchone()
             return self._hint_dict(row)
 
     def submit_turn(self, session_id, turn_id, user_text, usage_label, expected_hint_id):
@@ -333,7 +368,8 @@ class Storage:
             if turn["status"] == "completed":
                 return self._full_session(conn, session_id)
             if session["status"] != "active" or session["current_turn_id"] != turn_id:
-                raise ValueError("This round is no longer active. Reload the saved session.")
+                raise ValueError(
+                    "This round is no longer active. Reload the saved session.")
             if not isinstance(user_text, str) or not user_text.strip():
                 raise ValueError("Write what happens next before submitting.")
             user_text = user_text.strip()
@@ -348,13 +384,15 @@ class Storage:
             if not current or expected_hint_id != current["hint_id"]:
                 raise ValueError("Rate the current hint before submitting.")
             timestamp = _now()
-            elapsed = max(0.0, (datetime.fromisoformat(timestamp) - datetime.fromisoformat(turn["started_at"])).total_seconds())
+            elapsed = max(0.0, (datetime.fromisoformat(
+                timestamp) - datetime.fromisoformat(turn["started_at"])).total_seconds())
             story_after = turn["story_before"] + "\n\n" + user_text
             conn.execute("""
                 UPDATE turns SET status='completed', final_hint_id=?, user_text=?, usage_label=?,
                 story_after=?, submitted_at=?, turn_elapsed_seconds=? WHERE session_id=? AND turn_id=?
             """, (current["hint_id"], user_text, usage_label, story_after, timestamp, elapsed, session_id, turn_id))
-            conn.execute("UPDATE hints SET outcome=? WHERE hint_id=?", (usage_label, current["hint_id"]))
+            conn.execute("UPDATE hints SET outcome=? WHERE hint_id=?",
+                         (usage_label, current["hint_id"]))
             if turn_id == session["planned_turn_count"]:
                 conn.execute(
                     "UPDATE sessions SET final_story=?, status='completed', ended_at=? WHERE session_id=?",
@@ -396,7 +434,8 @@ class Storage:
 
     def export_csv(self, session_id, kind):
         session = self.get_session(session_id)
-        common = ["session_id", "session_status", "is_demo", "generation_source", "provider", "model"]
+        common = ["session_id", "session_status", "is_demo",
+                  "generation_source", "provider", "model"]
         if kind == "turns":
             fields = common + [
                 "turn_id", "status", "assigned_hint_type", "story_before", "final_hint_id",
@@ -409,7 +448,9 @@ class Storage:
                 "hint_id", "turn_id", "hint_type", "hint_text", "shown_at", "replaced_at",
                 "display_order_in_turn", "outcome", "request_latency_seconds",
             ]
-            records = [hint for turn in session["turns"] for hint in turn["hints"]]
+            records = [hint for turn in session["turns"]
+                       for hint in turn["hints"]]
+
         elif kind == "questionnaire":
             questionnaire = self.get_questionnaire(session_id)
 
@@ -417,16 +458,21 @@ class Storage:
                 "sensory_influence",
                 "emotion_influence",
                 "action_influence",
+                "open_question",
                 "submitted_at",
             ]
             records = [questionnaire] if questionnaire else []
+
         else:
-            raise ValueError("CSV kind must be turns, hints, or questionnaire.")
+            raise ValueError(
+                "CSV kind must be turns, hints, or questionnaire.")
         stream = io.StringIO(newline="")
-        writer = csv.DictWriter(stream, fieldnames=fields, extrasaction="ignore")
+        writer = csv.DictWriter(
+            stream, fieldnames=fields, extrasaction="ignore")
         writer.writeheader()
         for record in records:
-            metadata = {key: session[key] for key in common if key != "session_status"}
+            metadata = {key: session[key]
+                        for key in common if key != "session_status"}
             metadata["session_status"] = session["status"]
             writer.writerow({**record, **metadata})
         return stream.getvalue()
@@ -440,12 +486,15 @@ class Storage:
             count = len(turns)
             item = {"hint_type": hint_type, "completed_turns": count}
             for label in USAGE_LABELS:
-                item[label] = sum(turn["usage_label"] == label for turn in turns)
+                item[label] = sum(turn["usage_label"] ==
+                                  label for turn in turns)
             item["swaps"] = sum(turn["swap_count"] for turn in turns)
-            item["final_hint_uptake_rate"] = (item["used"] + item["adapted"]) / count if count else None
-            item["adaptation_rate"] = item["adapted"] / count if count else None
+            item["final_hint_uptake_rate"] = (
+                item["used"] + item["adapted"]) / count if count else None
+            item["adaptation_rate"] = item["adapted"] / \
+                count if count else None
             item["nonuse_rate"] = item["not_used"] / count if count else None
-            item["mean_swaps_per_turn"] = item["swaps"] / count if count else None
+            item["mean_swaps_per_turn"] = item["swaps"] / \
+                count if count else None
             result.append(item)
         return result
-

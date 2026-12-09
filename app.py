@@ -417,6 +417,13 @@ elif session["status"] == "completed":
                 horizontal=True,
             )
 
+            open_question = st.text_area(
+                "4. Anything else you'd like to say to the developers?",
+                placeholder="Write any additional thoughts or feedback here.",
+                height=100,
+                max_chars=2000,
+            )
+
             submitted = st.form_submit_button(
                 "Submit questionnaire",
                 type="primary",
@@ -428,6 +435,7 @@ elif session["status"] == "completed":
                 "sensory_influence": sensory,
                 "emotion_influence": emotion,
                 "action_influence": action,
+                "open_question": open_question,
             }
 
             try:
