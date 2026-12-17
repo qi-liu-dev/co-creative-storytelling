@@ -3,9 +3,11 @@
 import csv
 import io
 import json
+import sqlite3
 import tempfile
 import unittest
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
 from pathlib import Path
 
 from storage import Storage
@@ -135,6 +137,39 @@ class StorageTests(unittest.TestCase):
         for turn in session["turns"]:
             self.assertGreaterEqual(turn["turn_elapsed_seconds"], 0)
             self.assertTrue(turn["submitted_at"].endswith("+00:00"))
+
+    def test_existing_questionnaires_keep_their_original_meanings(self):
+        # Set up a demo created before the optional feedback field was added.
+        with closing(sqlite3.connect(self.path)) as conn, conn:
+            conn.execute("DROP TABLE questionnaires")
+            conn.execute("""
+                CREATE TABLE questionnaires (
+                    session_id TEXT PRIMARY KEY, sensory_influence INTEGER,
+                    emotion_influence INTEGER, action_influence INTEGER, submitted_at TEXT
+                )
+            """)
+            conn.execute("INSERT INTO questionnaires VALUES (?, 1, 2, 4, 'old')", (self.sid,))
+        restored = Storage(self.path)
+        legacy = restored.get_questionnaire(self.sid)
+        self.assertEqual(legacy["sensory_influence"], 1)
+        self.assertEqual(legacy["open_question"], "")
+        self.assertNotIn("inspiration", legacy)
+        self.assertEqual(self.snapshot_csv(restored, self.sid)["questionnaire_version"], "legacy-unversioned")
+        sid = restored.create_session("A fox visits.", None, self.config)
+        for i in range(1, 4):
+            hint = restored.add_hint(sid, i, "a soft orange glow")
+            restored.submit_turn(sid, i, "The fox watches.", "used", hint["hint_id"])
+        answers = {"inspiration": 5, "agency": 3, "ownership": 4}
+        restored.save_questionnaire(sid, answers)
+        restored.save_questionnaire(sid, {**answers, "agency": 1})
+        reopened = Storage(self.path)
+        self.assertEqual(reopened.get_questionnaire(self.sid), legacy)
+        self.assertEqual(self.snapshot_csv(reopened, sid)["agency"], "3")
+        self.assertEqual(json.loads(reopened.export_json(sid))["questionnaire"]["ownership"], 4)
+
+    @staticmethod
+    def snapshot_csv(store, sid):
+        return next(csv.DictReader(io.StringIO(store.export_csv(sid, "questionnaire"))))
 
     def test_json_and_csv_preserve_chinese_quotes_commas_and_newlines(self):
         hint = self.store.add_hint(self.sid, 1, "a cold drop on the neck")

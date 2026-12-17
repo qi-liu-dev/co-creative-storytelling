@@ -261,9 +261,8 @@ def generate_hint(
             text = validate_hint(result, requested_hint_type, previous)
             return {"hint_type": requested_hint_type, "hint_text": text, "request_latency_seconds": time.monotonic() - started}
         except error.HTTPError as exc:
-            detail = exc.read().decode("utf-8", errors="replace")
-            print(f"\n[Gemini API Error] HTTP {exc.code}")
-            print(f"[Gemini API Response] {detail}\n")
+            # A provider error can contain private text.
+            exc.close()
 
             if exc.code in {401, 403}:
                 raise GenerationError(
@@ -275,11 +274,9 @@ def generate_hint(
                 ) from None
 
             failure = "The model service is unavailable. Your story and current hint are kept. Please retry."
-        except (error.URLError, TimeoutError, OSError, HTTPException) as exc:
-            print(f"\n[Gemini Network Error] {type(exc).__name__}: {exc}\n")
+        except (error.URLError, TimeoutError, OSError, HTTPException):
             failure = "The model service could not be reached. Your story and current hint are kept. Please retry."
 
-        except (ValueError, KeyError, IndexError, TypeError) as exc:
-            print(f"\n[Gemini Response Error] {type(exc).__name__}: {exc}\n")
+        except (ValueError, KeyError, IndexError, TypeError):
             failure = "The model did not return a valid short hint. Please retry."
     raise GenerationError(failure)

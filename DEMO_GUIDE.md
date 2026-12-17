@@ -10,13 +10,13 @@
 
 ```bash
 source .venv/bin/activate
-python -m streamlit run app.py
+python -m streamlit run app.py --server.address=127.0.0.1
 ```
 
 首次安装步骤见 [README.md](README.md)。打开 [http://127.0.0.1:8501](http://127.0.0.1:8501)。
 
 1. 侧栏 `Demo settings` 选择 3 轮。默认顺序为 sensory → emotion → action；这是展示顺序，尚非平衡实验设计。
-2. 新会话默认选择真实模式，使用 Gemini API 与 `gemini-3.1-flash-lite`。事先在本地 `.env` 配置 `GEMINI_API_KEY`，可用 `LLM_MODEL` 修改模型名，再实际预演一次生成、换提示、提交和导出。当前交付的真实调用未验证；没有凭据或网络不可用时，明确选择 `Offline demo (mock)`，不会自动切换。
+2. 本地演示使用 `COCREATIVE_MODE=demo`。真实模式在本地 `.env` 配置 `GEMINI_API_KEY` 和 `LLM_MODEL`。没有凭据或网络不可用时，明确选择 `Offline demo (mock)`，不会自动切换。
 3. 可打开 `Show hint category` 便于讲解。参与者平时无需看到后台模型参数。
 4. 核对 mock 页面始终显示 `Offline demo`。这次原型所有会话都标记 `is_demo=true`。
 5. 输入可选匿名编号，例如 `wednesday-demo`；不要使用真实姓名或邮箱。
@@ -135,4 +135,4 @@ python -m unittest discover -s tests -v
 python scripts/make_demo_export.py
 ```
 
-实际测试记录见 [VALIDATION.md](VALIDATION.md)。现场介绍时只陈述已验证的流程；真实调用未验证时应直接说明。问卷、正式顺序平衡和后续研究分析尚未包含在这个 P0 demo 中。
+历史演示测试记录见 [VALIDATION.md](VALIDATION.md)。当前版本在完成故事后显示 3 道评分题和 1 道可选反馈题，提交后可下载问卷。正式研究请按 [部署指南](DEPLOY.md) 配置。

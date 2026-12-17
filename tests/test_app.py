@@ -26,6 +26,8 @@ class AppFlowTests(unittest.TestCase):
         self.environment = patch.dict(
             os.environ,
             {
+                "COCREATIVE_MODE": "demo",
+                "DATABASE_URL": "",
                 "COCREATIVE_DATA_DIR": self.temp.name,
                 "COCREATIVE_DEFAULT_SOURCE": "mock",
                 "COCREATIVE_HINT_ORDER": "sensory,emotion,action",

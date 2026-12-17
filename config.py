@@ -2,18 +2,17 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import os
 from pathlib import Path
 from urllib.parse import quote, urlsplit
 
 
-APP_VERSION = "0.2.0"
+APP_VERSION = "0.3.0"
 PROMPT_VERSION = "hint-phrase-v1"
 PROJECT_ROOT = Path(__file__).resolve().parent
 DEMO_OPENING = "The fishing boat slid into a bay thick with fog."
 HINT_TYPES = ("sensory", "emotion", "action")
-# TURN_COUNTS = (3, 6)
 TURN_COUNTS = (3, 4, 5, 6)
 MOCK_MODEL = "offline-hints-v1"
 GEMINI_MODEL = "gemini-3.1-flash-lite"
@@ -63,6 +62,11 @@ class Settings:
     max_story_chars: int = 1000
     max_text_chars: int = 1000
     hint_schedule: tuple[str, ...] = HINT_TYPES
+    study_mode: bool = False
+    database_url: str = field(default="", repr=False)
+    study_rounds: int = 6
+    study_contact: str = ""
+    study_retention: str = ""
 
     @property
     def api_key_configured(self) -> bool:
@@ -71,6 +75,12 @@ class Settings:
 
 def get_settings() -> Settings:
     load_local_env()
+    mode = os.getenv("COCREATIVE_MODE", "demo").strip().lower()
+    if mode not in {"demo", "study"}:
+        raise ValueError("COCREATIVE_MODE must be demo or study.")
+    database_url = os.getenv("DATABASE_URL", "").strip()
+    if mode == "study" and not database_url:
+        raise ValueError("Study mode requires DATABASE_URL.")
     provider = os.getenv("LLM_PROVIDER", "gemini").strip().lower()
     if provider not in {"gemini", "openai"}:
         raise ValueError("LLM_PROVIDER must be gemini or openai.")
@@ -103,6 +113,10 @@ def get_settings() -> Settings:
         raise ValueError(
             "COCREATIVE_HINT_ORDER must list sensory, emotion, and action once each.")
     settings = Settings(
+        study_mode=mode == "study",
+        database_url=database_url if mode == "study" else "",
+        study_contact=os.getenv("COCREATIVE_STUDY_CONTACT", "").strip(),
+        study_retention=os.getenv("COCREATIVE_STUDY_RETENTION", "").strip(),
         data_dir=Path(os.getenv("COCREATIVE_DATA_DIR", str(
             PROJECT_ROOT / "data"))).expanduser(),
         default_source=source,
@@ -117,6 +131,9 @@ def get_settings() -> Settings:
         max_text_chars=int(os.getenv("COCREATIVE_MAX_TEXT_CHARS", "1000")),
         hint_schedule=schedule,
     )
+    if settings.study_mode and source == "live":
+        if provider != "gemini" or not settings.api_key_configured:
+            raise ValueError("The live study needs Gemini and an API key.")
     if not 0 <= settings.temperature <= 2 or not 1 <= settings.max_completion_tokens <= 4096:
         raise ValueError(
             "Check LLM_TEMPERATURE and LLM_MAX_COMPLETION_TOKENS.")
@@ -130,14 +147,13 @@ def session_config(source: str, turn_count: int, *, settings: Settings | None = 
     settings = settings or get_settings()
     if source not in {"live", "mock"}:
         raise ValueError("Choose live or mock before starting.")
-    # if turn_count not in TURN_COUNTS:
-    #     raise ValueError("The demo supports 3 or 6 rounds.")
+    if settings.study_mode and (turn_count != settings.study_rounds or source != settings.default_source):
+        raise ValueError("Study settings are fixed for all participants.")
     if turn_count not in TURN_COUNTS:
         raise ValueError("The demo supports 3, 4, 5, or 6 rounds.")
 
     schedule = list(settings.hint_schedule)
     return {
-        # "hint_schedule": list(settings.hint_schedule) * (turn_count // 3),
         "hint_schedule": [schedule[i % len(schedule)] for i in range(turn_count)],
         "planned_turn_count": turn_count,
         "generation_source": source,
@@ -151,7 +167,7 @@ def session_config(source: str, turn_count: int, *, settings: Settings | None = 
         "timeout_seconds": settings.timeout_seconds,
         "app_version": APP_VERSION,
         "prompt_version": PROMPT_VERSION,
-        "is_demo": True,
+        "is_demo": not settings.study_mode or source == "mock",
         "max_story_chars": settings.max_story_chars,
         "max_text_chars": settings.max_text_chars,
     }

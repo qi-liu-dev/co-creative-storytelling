@@ -1,4 +1,4 @@
-"""SQLite records for the co-creative storytelling demo."""
+"""Story records shared by the local demo and the PostgreSQL study."""
 
 from __future__ import annotations
 
@@ -16,6 +16,15 @@ from urllib.parse import urlsplit, urlunsplit
 
 HINT_TYPES = ("sensory", "emotion", "action")
 USAGE_LABELS = ("used", "adapted", "not_used")
+SCHEMA = Path(__file__).with_name("schema.sql").read_text(encoding="utf-8")
+RATINGS = ("inspiration", "agency", "ownership")
+LEGACY_RATINGS = ("sensory_influence", "emotion_influence", "action_influence")
+QUESTIONNAIRE_VERSION = "writing-experience-v1"
+CONSENT_VERSION = "writing-study-v1"
+
+
+class StorageError(Exception):
+    """A safe message for the writer when the study database is unavailable."""
 
 
 def _now():
@@ -49,6 +58,10 @@ def _safe_config(config):
 
 
 class Storage:
+    _study = False
+    _has_legacy = False
+    _write_lock = ""
+
     def __init__(self, db_path):
         self.db_path = str(db_path)
         self._uri = False
@@ -64,85 +77,21 @@ class Storage:
         conn = self._connect()
         try:
             conn.execute("PRAGMA journal_mode=WAL")
-            conn.executescript("""
-                CREATE TABLE IF NOT EXISTS sessions (
-                    session_id TEXT PRIMARY KEY,
-                    participant_code TEXT,
-                    is_demo INTEGER NOT NULL,
-                    status TEXT NOT NULL CHECK(status IN ('active', 'completed', 'incomplete')),
-                    initial_story TEXT NOT NULL,
-                    final_story TEXT NOT NULL,
-                    hint_schedule TEXT NOT NULL,
-                    planned_turn_count INTEGER NOT NULL,
-                    current_turn_id INTEGER NOT NULL,
-                    generation_source TEXT NOT NULL CHECK(generation_source IN ('live', 'mock')),
-                    provider TEXT NOT NULL,
-                    model TEXT NOT NULL,
-                    generation_params TEXT NOT NULL,
-                    app_version TEXT NOT NULL,
-                    prompt_version TEXT NOT NULL,
-                    config TEXT NOT NULL,
-                    started_at TEXT NOT NULL,
-                    ended_at TEXT
-                );
-                CREATE TABLE IF NOT EXISTS turns (
-                    session_id TEXT NOT NULL REFERENCES sessions(session_id),
-                    turn_id INTEGER NOT NULL,
-                    status TEXT NOT NULL CHECK(status IN ('awaiting_hint', 'writing', 'completed')),
-                    assigned_hint_type TEXT NOT NULL,
-                    story_before TEXT NOT NULL,
-                    final_hint_id TEXT,
-                    user_text TEXT,
-                    usage_label TEXT CHECK(usage_label IN ('used', 'adapted', 'not_used')),
-                    swap_count INTEGER NOT NULL DEFAULT 0,
-                    story_after TEXT,
-                    started_at TEXT NOT NULL,
-                    submitted_at TEXT,
-                    turn_elapsed_seconds REAL,
-                    PRIMARY KEY(session_id, turn_id)
-                );
-                CREATE TABLE IF NOT EXISTS hints (
-                    hint_id TEXT PRIMARY KEY,
-                    session_id TEXT NOT NULL,
-                    turn_id INTEGER NOT NULL,
-                    hint_type TEXT NOT NULL,
-                    hint_text TEXT NOT NULL,
-                    normalized_text TEXT NOT NULL,
-                    generation_source TEXT NOT NULL,
-                    provider TEXT NOT NULL,
-                    model TEXT NOT NULL,
-                    shown_at TEXT NOT NULL,
-                    replaced_at TEXT,
-                    display_order_in_turn INTEGER NOT NULL,
-                    outcome TEXT NOT NULL CHECK(outcome IN ('current', 'replaced', 'used', 'adapted', 'not_used')),
-                    request_latency_seconds REAL,
-                    FOREIGN KEY(session_id, turn_id) REFERENCES turns(session_id, turn_id),
-                    UNIQUE(session_id, turn_id, display_order_in_turn),
-                    UNIQUE(session_id, turn_id, normalized_text)
-                );
-                CREATE UNIQUE INDEX IF NOT EXISTS one_current_hint
-                ON hints(session_id, turn_id) WHERE outcome = 'current';
-                CREATE TABLE IF NOT EXISTS questionnaires (
-                    session_id TEXT PRIMARY KEY
-                        REFERENCES sessions(session_id),
-                    sensory_influence INTEGER NOT NULL
-                        CHECK(sensory_influence BETWEEN 1 AND 5),
-                    emotion_influence INTEGER NOT NULL
-                        CHECK(emotion_influence BETWEEN 1 AND 5),
-                    action_influence INTEGER NOT NULL
-                        CHECK(action_influence BETWEEN 1 AND 5),
-                    submitted_at TEXT NOT NULL
-            );  
-                     
-            """)
-            cols = {
-                row["name"]
-                for row in conn.execute("PRAGMA table_info(questionnaires)").fetchall()
-            }
-            if "open_question" not in cols:
-                conn.execute(
-                    "ALTER TABLE questionnaires ADD COLUMN open_question TEXT NOT NULL DEFAULT ''"
-                )
+            conn.execute("BEGIN IMMEDIATE")
+            session_cols = {row["name"] for row in conn.execute("PRAGMA table_info(sessions)")}
+            for column in ("consented_at", "consent_version"):
+                if session_cols and column not in session_cols:
+                    conn.execute(f"ALTER TABLE sessions ADD COLUMN {column} TEXT")
+
+            # Old ratings had different meanings. Keep their original names.
+            cols = {row["name"] for row in conn.execute("PRAGMA table_info(questionnaires)")}
+            if "sensory_influence" in cols:
+                conn.execute("ALTER TABLE questionnaires RENAME TO questionnaires_legacy")
+            self._has_legacy = bool(conn.execute("PRAGMA table_info(questionnaires_legacy)").fetchone())
+            for statement in SCHEMA.split(";"):
+                if statement.strip():
+                    conn.execute(statement)
+            conn.commit()
         finally:
             conn.close()
 
@@ -165,10 +114,12 @@ class Storage:
         finally:
             conn.close()
 
-    @staticmethod
-    def _session(conn, session_id):
+    def _session(self, conn, session_id, *, lock=False):
+        query = "SELECT * FROM sessions WHERE session_id=?"
+        if lock:
+            query += self._write_lock
         row = conn.execute(
-            "SELECT * FROM sessions WHERE session_id=?", (session_id,)).fetchone()
+            query, (session_id,)).fetchone()
         if row is None:
             raise KeyError("Session not found.")
         result = dict(row)
@@ -195,17 +146,22 @@ class Storage:
 
     def _full_session(self, conn, session_id):
         result = self._session(conn, session_id)
-        result["turns"] = []
-        for row in conn.execute("SELECT * FROM turns WHERE session_id=? ORDER BY turn_id", (session_id,)):
-            turn = dict(row)
-            turn["hints"] = [self._hint_dict(hint) for hint in conn.execute(
-                "SELECT * FROM hints WHERE session_id=? AND turn_id=? ORDER BY display_order_in_turn",
-                (session_id, turn["turn_id"]),
-            )]
-            result["turns"].append(turn)
+        turns = {row["turn_id"]: {**row, "hints": []} for row in conn.execute(
+            "SELECT * FROM turns WHERE session_id=? ORDER BY turn_id", (session_id,)
+        )}
+        for hint in conn.execute(
+            "SELECT * FROM hints WHERE session_id=? ORDER BY turn_id, display_order_in_turn",
+            (session_id,),
+        ):
+            turns[hint["turn_id"]]["hints"].append(self._hint_dict(hint))
+        result["turns"] = list(turns.values())
         return result
 
-    def create_session(self, initial_story, participant_code, config):
+    def create_session(self, initial_story, participant_code, config, *, consent=False):
+        if self._study:
+            if consent is not True:
+                raise ValueError("Please agree to participate before starting.")
+            participant_code = "P-" + uuid.uuid4().hex[:16]
         if not isinstance(initial_story, str) or not initial_story.strip():
             raise ValueError("Write a story opening first.")
         initial_story = initial_story.strip()
@@ -223,7 +179,7 @@ class Storage:
             "hint_schedule": list(schedule), "generation_source": source,
             "provider": config.get("provider", "offline"),
             "model": config.get("model", "prepared-hints-v1"),
-            "is_demo": bool(config.get("is_demo", True)),
+            "is_demo": not self._study or source == "mock" or bool(config.get("is_demo", True)),
             "app_version": config.get("app_version", "1.0"),
             "prompt_version": config.get("prompt_version", "1.0"),
         })
@@ -235,7 +191,12 @@ class Storage:
         session_id, timestamp = str(uuid.uuid4()), _now()
         with self._connection(write=True) as conn:
             conn.execute("""
-                INSERT INTO sessions VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+                INSERT INTO sessions (
+                    session_id, participant_code, is_demo, status, initial_story,
+                    final_story, hint_schedule, planned_turn_count, current_turn_id,
+                    generation_source, provider, model, generation_params, app_version,
+                    prompt_version, config, started_at, ended_at, consented_at, consent_version
+                ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
             """, (
                 session_id, participant_code, int(config["is_demo"]), "active",
                 initial_story, initial_story, json.dumps(
@@ -243,7 +204,8 @@ class Storage:
                 source, config["provider"], config["model"], json.dumps(
                     config["generation_params"]),
                 config["app_version"], config["prompt_version"], json.dumps(
-                    config), timestamp, None,
+                    config), timestamp, None, timestamp if self._study else None,
+                CONSENT_VERSION if self._study else None,
             ))
             conn.execute("""
                 INSERT INTO turns(session_id, turn_id, status, assigned_hint_type, story_before, started_at)
@@ -257,20 +219,20 @@ class Storage:
 
     def get_questionnaire(self, session_id):
         with self._connection() as conn:
+            return self._questionnaire(conn, session_id)
+
+    def _questionnaire(self, conn, session_id):
+        row = conn.execute("SELECT * FROM questionnaires WHERE session_id=?", (session_id,)).fetchone()
+        if not row and self._has_legacy:
             row = conn.execute(
-                "SELECT * FROM questionnaires WHERE session_id=?",
-                (session_id,)
+                "SELECT * FROM questionnaires_legacy WHERE session_id=?", (session_id,)
             ).fetchone()
-            return dict(row) if row else None
+            if row:
+                return {"open_question": "", **row, "questionnaire_version": "legacy-unversioned"}
+        return dict(row) if row else None
 
     def save_questionnaire(self, session_id, answers):
-        fields = (
-            "sensory_influence",
-            "emotion_influence",
-            "action_influence",
-        )
-
-        for field in fields:
+        for field in RATINGS:
             value = answers.get(field)
             if type(value) is not int or not 1 <= value <= 5:
                 raise ValueError("Please answer all three questions.")
@@ -285,24 +247,24 @@ class Storage:
             raise ValueError("Your answer is too long.")
 
         with self._connection(write=True) as conn:
-            session = self._session(conn, session_id)
+            session = self._session(conn, session_id, lock=True)
 
             if session["status"] != "completed":
                 raise ValueError("The story must be completed first.")
+            if self._has_legacy and self._questionnaire(conn, session_id):
+                return
 
             conn.execute("""
                 INSERT INTO questionnaires (
-                    session_id, sensory_influence,
-                    emotion_influence, action_influence, open_question, submitted_at
+                    session_id, inspiration, agency, ownership, open_question,
+                    questionnaire_version, submitted_at
                 )
-                VALUES (?, ?, ?, ?, ?, ?)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(session_id) DO NOTHING
             """, (
                 session_id,
-                answers["sensory_influence"],
-                answers["emotion_influence"],
-                answers["action_influence"],
-                open_text,
+                *(answers[field] for field in RATINGS),
+                open_text, QUESTIONNAIRE_VERSION,
                 _now(),
             ))
 
@@ -318,7 +280,7 @@ class Storage:
         hint_text = " ".join(hint_text.split())
         normalized = re.sub(r"[^a-z0-9]+", " ", hint_text.casefold()).strip()
         with self._connection(write=True) as conn:
-            session = self._session(conn, session_id)
+            session = self._session(conn, session_id, lock=True)
             turn = self._turn(conn, session_id, turn_id)
             if session["status"] != "active" or session["current_turn_id"] != turn_id or turn["status"] == "completed":
                 raise ValueError(
@@ -339,8 +301,8 @@ class Storage:
                 raise ValueError("This hint was already shown in this round.")
             timestamp, hint_id = _now(), str(uuid.uuid4())
             order = conn.execute(
-                "SELECT COUNT(*) FROM hints WHERE session_id=? AND turn_id=?", (session_id, turn_id)
-            ).fetchone()[0] + 1
+                "SELECT COUNT(*) AS n FROM hints WHERE session_id=? AND turn_id=?", (session_id, turn_id)
+            ).fetchone()["n"] + 1
             if current:
                 conn.execute(
                     "UPDATE hints SET outcome='replaced', replaced_at=? WHERE hint_id=?",
@@ -363,7 +325,7 @@ class Storage:
 
     def submit_turn(self, session_id, turn_id, user_text, usage_label, expected_hint_id):
         with self._connection(write=True) as conn:
-            session = self._session(conn, session_id)
+            session = self._session(conn, session_id, lock=True)
             turn = self._turn(conn, session_id, turn_id)
             if turn["status"] == "completed":
                 return self._full_session(conn, session_id)
@@ -429,6 +391,7 @@ class Storage:
 
     def export_json(self, session_id):
         result = self.get_session(session_id)
+        result["questionnaire"] = self.get_questionnaire(session_id)
         result["metrics"] = self.metrics(session_id)
         return json.dumps(result, indent=2, ensure_ascii=False)
 
@@ -454,10 +417,9 @@ class Storage:
         elif kind == "questionnaire":
             questionnaire = self.get_questionnaire(session_id)
 
+            ratings = LEGACY_RATINGS if questionnaire and "sensory_influence" in questionnaire else RATINGS
             fields = common + [
-                "sensory_influence",
-                "emotion_influence",
-                "action_influence",
+                "questionnaire_version", *ratings,
                 "open_question",
                 "submitted_at",
             ]

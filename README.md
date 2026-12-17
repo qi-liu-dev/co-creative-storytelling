@@ -1,19 +1,38 @@
 # Co-Creative Storytelling System
 
-A locally run interactive story-writing prototype: **The AI offers a hint. You write the story.**
+**The AI offers a hint. You write the story.**
 
-The author submits a story opening, and the AI provides one short English hint per turn. The author can swap hints, write the continuation themselves, and select `Used`, `Adapted`, or `Not used`. Only text submitted by the author enters the story. Built with Python, Streamlit, and SQLite, with an English user interface.
+The author submits a story opening, and the AI provides one short English hint per turn. The author can swap hints, write the continuation themselves, and select `Used`, `Adapted`, or `Not used`. Only text submitted by the author enters the story. One Streamlit page handles writing and the post-session questionnaire.
 
 ![Writing interface](docs/assets/writing.png)
 
-## Scope and Materials
+## Run locally
 
-- The project pitch establishes the core interaction direction: AI offers fragments, human writes, along with `use` / `adapt` / `skip` / `swap` actions.
-- Course assignment guidelines are used to understand the research context and final paper requirements, rather than serving as instructions to complete the paper, formal user study, or all course deliverables in this iteration.
-- The current task is to inspect the existing project and develop the Wednesday P0 demo according to `CoCreative_Demo_Codex_Requirements.txt`. Upon initial inspection, the working directory was empty with no existing application, README, AGENTS.md, or Git modifications to reuse; no teammate files were overwritten.
-- Research metrics follow the updated specifications: `final_hint_uptake_rate` and `turn_elapsed_seconds`. Early terminology from the pitch (such as acceptance/rejection or engagement time) is not used directly as research conclusions.
+Use Python 3.13 or newer. From the project folder on macOS or Linux:
 
-The current implementation includes single-page writing, three hint categories, hint swapping and final usage labeling, persistent storage, session recovery, JSON/CSV exports, and basic metrics. Per the latest requirements, live generation defaults to the Gemini API using `gemini-3.5-flash-lite`; new sessions default to live mode while retaining an explicitly labeled mock demo mode. P1 post-task questionnaires and the collapsible hint history panel are not yet implemented.
+```sh
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python -m streamlit run app.py --server.address=127.0.0.1
+```
+
+Choose **Offline demo (mock)** for preset hints. For live hints, copy `.env.example` to `.env` if you do not already have one. Set `GEMINI_API_KEY` and `LLM_MODEL`, then restart the app. The example uses `gemini-3.5-flash-lite`. The built-in fallback model name when `LLM_MODEL` is unset is `gemini-3.1-flash-lite`. Live errors never switch to mock.
+
+## Run a study
+
+Follow the [deployment and CSV guide](DEPLOY.md) for Neon PostgreSQL and Streamlit Community Cloud. Keep keys, database URLs, study responses and CSV exports out of Git.
+
+| Mode | Storage | Writer experience |
+|---|---|---|
+| `COCREATIVE_MODE=demo` (default) | Local SQLite, always demo data | 3–6 rounds, settings, resume by ID and individual downloads. For local use only. |
+| `COCREATIVE_MODE=study` | `DATABASE_URL` required, PostgreSQL schema `story_study` | Consent, random code, six rounds, no public record lookup or exports. Keep the tab open. |
+
+Study mode with `COCREATIVE_DEFAULT_SOURCE=mock` is a marked preview. Only live study sessions are included in [the four export queries](scripts/export_study.sql). One session represents one story. A new visit can start another story, so session counts alone do not measure unique people.
+
+The questionnaire has three required 1–5 ratings (inspiration, agency, ownership) and one optional comment. Old SQLite ratings keep their original names and a legacy tag. Compute final hint uptake as (used + adapted) / completed rounds by hint type. Count swaps separately. Elapsed time includes model latency and time away.
+
+Run `python -m unittest discover -s tests` for local checks. See [DEPLOY.md](DEPLOY.md) for the PostgreSQL tests.
 
 ## Folder Structure
 
@@ -22,7 +41,9 @@ co-creative-storytelling/
 ├── app.py                       # Streamlit UI and interaction flow
 ├── config.py                    # Defaults and environment settings
 ├── generation.py                # Gemini requests, mock hints, validation
-├── storage.py                   # SQLite, session recovery, exports, metrics
+├── storage.py                   # Shared story operations and local SQLite
+├── postgres_storage.py          # Study connection pool and transactions
+├── schema.sql                   # Four tables shared by both modes
 ├── styles.css                   # Page colors, fonts, and layout
 ├── requirements.txt             # Python dependencies
 ├── .env.example                 # Local configuration template
@@ -40,11 +61,15 @@ co-creative-storytelling/
 │       ├── turns.csv            # One row per turn
 │       └── hints.csv            # One row per hint exposure
 ├── scripts/
+│   ├── export_study.sql         # Four CSV queries for the research team
 │   └── make_demo_export.py      # Generate isolated mock examples
 ├── tests/
 │   ├── test_app.py              # Streamlit interaction tests
 │   ├── test_generation.py       # API protocol and hint validation tests
+│   ├── test_study.py            # Consent, isolation and PostgreSQL tests
 │   └── test_storage.py          # Persistence, exports, and metrics tests
 ├── README.md                    # Setup and configuration
+├── DEPLOY.md                    # Study setup, checks and exports
 ├── DEMO_GUIDE.md                # Demo walkthrough and offline fallback
 └── VALIDATION.md                # Verification results and known limits
+```

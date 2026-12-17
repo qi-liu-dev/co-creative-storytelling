@@ -1,0 +1,90 @@
+# 用 Streamlit 和 Neon 运行写作研究
+
+保留原来的单页面和 3+1 问卷。参与者打开链接即可写作，无需注册。建议先用 mock 跑通数据库，再切换到 live。
+
+## 1. 准备账号
+
+| 服务 | 需要做什么 |
+|---|---|
+| [GitHub](https://github.com/qi-liu-dev/co-creative-storytelling) | 使用能管理这个仓库的现有账号。 |
+| [Neon](https://console.neon.tech/) | 创建一个专用于本课程的 PostgreSQL 项目。负责数据的组员可以通过 SQL Editor 导出记录。 |
+| [Streamlit Community Cloud](https://share.streamlit.io/) | 登录并[连接 GitHub](https://docs.streamlit.io/deploy/streamlit-community-cloud/get-started/connect-your-github-account)，用于部署应用。 |
+| [Google AI Studio](https://aistudio.google.com/apikey) | 正式生成提示需要 Gemini API key，可以沿用项目已配置的密钥。 |
+
+## 2. 创建数据库
+
+1. 在 Neon 选择 **Create project**，例如 `co-creative-study`。可选靠近参与者的欧洲区域。
+2. 打开项目，点击 **Connect**。选择要使用的分支、数据库及可创建 schema 和表的角色，复制完整的 PostgreSQL 连接字符串。保留 `sslmode=require` 和其他连接参数。可以使用 Neon 默认的 pooled 地址。[连接说明](https://neon.com/docs/connect/connect-from-any-app)
+3. 把这串地址当作密码保管。应用首次在研究模式启动时会在该数据库的 `story_study` schema 下自动创建四张表。无需手动执行建表 SQL，也不会上传本地 SQLite 中的旧故事。
+
+## 3. 部署研究预览
+
+在 Streamlit Community Cloud 选择 **Create app**，从 GitHub 部署。按照[官方部署步骤](https://docs.streamlit.io/deploy/streamlit-community-cloud/deploy-your-app/deploy)填写下列选项。
+
+| 选项 | 值 |
+|---|---|
+| Repository | `qi-liu-dev/co-creative-storytelling` |
+| Branch | `codex/study-postgres`。合入主分支后，也可以从包含这些文件的 `main` 部署。 |
+| Main file path | `app.py` |
+| Advanced settings → Python version | 3.13 |
+
+在 **Advanced settings → Secrets** 粘贴以下 TOML，将 `DATABASE_URL` 替换为完整地址。所有键放在顶层，**不要加分组标题**。本地 `.env` 不会随 GitHub 部署。[Secrets 设置](https://docs.streamlit.io/deploy/streamlit-community-cloud/deploy-your-app/secrets-management)
+
+```toml
+COCREATIVE_MODE = "study"
+COCREATIVE_DEFAULT_SOURCE = "mock"
+DATABASE_URL = "postgresql://ROLE:PASSWORD@HOST/DB?sslmode=require"
+LLM_PROVIDER = "gemini"
+LLM_MODEL = "gemini-3.5-flash-lite"
+```
+
+点击 **Deploy**。等首页显示 **Mock preview · Preset hints · Test data · 6 rounds**。如果看到了 Demo settings 或历史记录入口，说明当前是本地演示模式，请先检查分支和 Secrets。研究模式缺少数据库配置或连接失败时会停止，不会悄悄把数据写到本地。
+
+## 4. 先验收，再开放
+
+1. 用虚构开头试写。未勾选同意时不能开始。勾选后，试一次换提示并完成六轮。前五轮应显示下一轮，最后一轮才显示问卷。
+2. 验证三道评分必填，最后的开放反馈可以留空。提交后应看到保存成功提示。用无痕窗口打开同一链接，应看到空白开头，无法查看前一人的故事。
+3. 在 Neon 的 **SQL Editor** 运行以下查询。刚完成的 mock 会话应显示 `is_demo=1`、`completed_rounds=6`、`hints_shown=7`（如换了一次）和 `answered=true`。
+
+```sql
+SELECT s.participant_code, s.is_demo, s.generation_source, s.status,
+       (SELECT count(*) FROM story_study.turns t
+        WHERE t.session_id=s.session_id AND t.status='completed') AS completed_rounds,
+       (SELECT count(*) FROM story_study.hints h
+        WHERE h.session_id=s.session_id) AS hints_shown,
+       q.submitted_at IS NOT NULL AS answered
+FROM story_study.sessions s
+LEFT JOIN story_study.questionnaires q USING (session_id)
+ORDER BY s.started_at DESC LIMIT 10;
+```
+
+4. 在 **App settings → Secrets** 中把原来的 `COCREATIVE_DEFAULT_SOURCE = "mock"` **改为** `COCREATIVE_DEFAULT_SOURCE = "live"`，再加上下面的配置。保留原来的数据库地址和其他键。填写小组实际的联系人和保存期限，这两行会向参与者展示，系统不会自动到期删除数据。
+
+```toml
+GEMINI_API_KEY = "REPLACE_WITH_YOUR_KEY"
+COCREATIVE_STUDY_CONTACT = "REPLACE_WITH_TEAM_CONTACT"
+COCREATIVE_STUDY_RETENTION = "REPLACE_WITH_RETENTION_PERIOD"
+```
+
+5. 保存设置，必要时重启应用。打开新标签页确认看到 **Live model · Writing study · 6 rounds**。真实模式会把已提交的故事上下文发给 Gemini 生成提示。正式分享前做一次 live 测试，记下测试编号并在分析中排除。正式数据从这一步开始记录为 `is_demo=0`。采集期间保持模型、提示顺序和代码版本一致。
+
+## 5. 下载研究数据
+
+登录 Neon，进入同一项目、分支和数据库的 **SQL Editor**。从 [scripts/export_study.sql](scripts/export_study.sql) **一次复制一条查询**，运行后点击结果区右下角的下载按钮，选择 CSV。[Neon 导出说明](https://neon.com/docs/get-started/query-with-neon-sql-editor)
+
+| CSV | 每行代表什么 |
+|---|---|
+| `sessions.csv` | 一个故事，含随机编号、同意时间、完成状态、模型和最终正文 |
+| `turns.csv` | 一轮写作，含正文、自报使用方式、换提示次数和经过时间 |
+| `hints.csv` | 一次提示展示，含被替换的提示 |
+| `questionnaires.csv` | 一份已提交的问卷，含 inspiration、agency、ownership 和可选反馈 |
+
+用 `session_id` 关联四张表，用 `session_id + turn_id` 关联轮次和提示。导出查询只包含已同意的 live 研究记录，也保留中途停止的会话。只分析完整体验时，选取 `status='completed'` 且 `questionnaire_submitted_at` 非空的会话。下载文件保存在小组受控位置，本地可放在 Git 忽略的 `exports/` 下。
+
+每次开始都会生成新编号，不能据此辨认真人或排除同一个人重复参与。为隔离研究记录，刷新或关闭标签页后无法凭 ID 恢复。已提交内容会留在数据库里，未提交的草稿不会写入数据库。请提醒参与者不要填写真实姓名或个人信息。
+
+## 本地开发
+
+- 日常开发保留 `COCREATIVE_MODE=demo`，按 [README](README.md) 启动，使用本机 SQLite。研究模式在项目虚拟环境中重新运行 `python -m pip install -r requirements.txt` 后可用。
+- 在本地预览云端配置时，可把同样的顶层键放进 `.streamlit/secrets.toml`，或者在 `.env` 中使用相同的键。请勿提交这两个文件。环境变量优先于 `.env`。
+- 默认执行 `python -m unittest discover -s tests`。如需一起运行 PostgreSQL 集成测试，把 `COCREATIVE_TEST_DATABASE_URL` 设为一个专供测试的本机 PostgreSQL 地址，再运行同一命令。测试会写入模拟记录，只接受回环地址，不能使用正式库。
