@@ -59,6 +59,11 @@ CREATE TABLE IF NOT EXISTS hints (
 CREATE UNIQUE INDEX IF NOT EXISTS one_current_hint
 ON hints(session_id, turn_id) WHERE outcome = 'current';
 
+CREATE TABLE IF NOT EXISTS hint_api_requests (
+    session_id TEXT NOT NULL,
+    requested_at DOUBLE PRECISION NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS questionnaires (
     session_id TEXT PRIMARY KEY REFERENCES sessions(session_id),
     inspiration INTEGER NOT NULL CHECK(inspiration BETWEEN 1 AND 5),

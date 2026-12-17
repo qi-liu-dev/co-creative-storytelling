@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 import json
 from http.client import HTTPException
 import re
@@ -216,7 +217,6 @@ def _call_live(messages: list[dict], config: dict, api_key: str) -> object:
     return _call_openai(messages, config, api_key)
 
 
-# def generate_hint(story_context: str, requested_hint_type: str, previous_hints_this_turn: list[str], config: dict) -> dict:
 def generate_hint(
     story_context: str,
     requested_hint_type: str,
@@ -225,8 +225,9 @@ def generate_hint(
     *,
     turn_id: int | None = None,
     planned_turn_count: int | None = None,
+    before_request: Callable[[], None] | None = None,
 ) -> dict:
-    """Return a validated hint, or fail without writing any records."""
+    """Return a validated hint. Each live attempt needs its own slot."""
     started = time.monotonic()
     if not isinstance(story_context, str) or not story_context.strip():
         raise GenerationError("Add a story opening before requesting a hint.")
@@ -252,14 +253,23 @@ def generate_hint(
         key_name = "GEMINI_API_KEY" if provider == "gemini" else "OPENAI_API_KEY"
         raise GenerationError(
             f"Live generation is not configured. Set {key_name} locally, then retry. Offline demo must be selected explicitly in a new session.")
+    if not config.get("is_demo", False) and before_request is None:
+        raise GenerationError("Live study requests require a rate limit check.")
     messages = build_messages(story_context, requested_hint_type, previous, turn_id=turn_id,
                               planned_turn_count=planned_turn_count,)
     failure = "The model did not return a valid short hint. Please retry."
+    wait_seconds = 0.0
     for attempt in range(2):
+        if before_request is not None:
+            # Keep the rate limit wait out of the model latency.
+            waiting = time.monotonic()
+            before_request()
+            wait_seconds += time.monotonic() - waiting
         try:
             result = _call_live(messages, config, api_key)
             text = validate_hint(result, requested_hint_type, previous)
-            return {"hint_type": requested_hint_type, "hint_text": text, "request_latency_seconds": time.monotonic() - started}
+            return {"hint_type": requested_hint_type, "hint_text": text,
+                    "request_latency_seconds": time.monotonic() - started - wait_seconds}
         except error.HTTPError as exc:
             # A provider error can contain private text.
             exc.close()

@@ -30,6 +30,8 @@ Follow the [deployment and CSV guide](DEPLOY.md) for Neon PostgreSQL and Streaml
 
 Study mode with `COCREATIVE_DEFAULT_SOURCE=mock` is a marked preview. Only live study sessions are included in [the four export queries](scripts/export_study.sql). One session represents one story. A new visit can start another story, so session counts alone do not measure unique people.
 
+The site allows **500 live hint requests per Amsterdam calendar day** and **30 in any rolling 60 seconds**. Requests from the same story are spaced at least **2 seconds** apart. The app waits briefly if needed. Each live attempt counts, including failed attempts and automatic retries. Swaps share these limits and have no separate cap. Mock hints use no quota. All study workers share the counter in PostgreSQL. A local demo has its own counter in SQLite. See [how to check usage](DEPLOY.md#查看请求用量).
+
 To download the full study, set `STUDY_EXPORT_DATABASE_URL` in your local `.env` and double-click [Export-Study.command](Export-Study.command) on macOS, or run `python scripts/export_study.py` with the project environment active. This reads the deployed PostgreSQL database directly. The timestamped ZIP in `exports/` includes a text report and four CSVs. Partial stories are kept. Add `--include-mock` to include test sessions.
 
 The questionnaire has three required 1–5 ratings (inspiration, agency, ownership) and one optional comment. Old SQLite ratings keep their original names and a legacy tag. Compute final hint uptake as (used + adapted) / completed rounds by hint type. Count swaps separately. Elapsed time includes model latency and time away.
@@ -45,7 +47,7 @@ co-creative-storytelling/
 ├── generation.py                # Gemini requests, mock hints, validation
 ├── storage.py                   # Shared story operations and local SQLite
 ├── postgres_storage.py          # Study connection pool and transactions
-├── schema.sql                   # Four tables shared by both modes
+├── schema.sql                   # Four study tables and the request log
 ├── styles.css                   # Page colors, fonts, and layout
 ├── requirements.txt             # Python dependencies
 ├── Export-Study.command         # macOS shortcut for the research team
@@ -70,6 +72,7 @@ co-creative-storytelling/
 ├── tests/
 │   ├── test_app.py              # Streamlit interaction tests
 │   ├── test_generation.py       # API protocol and hint validation tests
+│   ├── test_limits.py           # Request limits, timing and retries
 │   ├── test_study.py            # Direct start, isolation and PostgreSQL tests
 │   └── test_storage.py          # Persistence, exports, and metrics tests
 ├── README.md                    # Setup and configuration

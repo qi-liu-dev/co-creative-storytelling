@@ -10,7 +10,7 @@ from psycopg.conninfo import conninfo_to_dict
 from psycopg.rows import dict_row
 from psycopg_pool import ConnectionPool
 
-from storage import SCHEMA, Storage, StorageError
+from storage import SCHEMA, Storage, StorageError, _day_start
 
 
 _startup_lock = Lock()
@@ -56,9 +56,21 @@ class PostgresStorage(Storage):
                 # Two app processes may start at the same time.
                 db.execute("SELECT pg_advisory_xact_lock(426308531)")
                 db.execute("CREATE SCHEMA IF NOT EXISTS story_study")
+                new_limits = db.execute(
+                    "SELECT to_regclass('story_study.hint_api_requests') IS NULL AS needed"
+                ).fetchone()["needed"]
                 for statement in SCHEMA.split(";"):
                     if statement.strip():
                         db.execute(statement)
+                if new_limits:
+                    # Previously, only successful hints had timestamps.
+                    now = self._request_time(db)
+                    db.execute("""
+                        INSERT INTO hint_api_requests (session_id, requested_at)
+                        SELECT session_id, EXTRACT(EPOCH FROM shown_at::timestamptz)
+                        FROM hints
+                        WHERE generation_source = 'live' AND shown_at::timestamptz >= to_timestamp(?)
+                    """, (min(_day_start(now), now - 60),))
                 # Remove only the previous checkbox rule. Keep all old records.
                 old_check = db.execute("""
                     SELECT 1 FROM pg_constraint
@@ -73,11 +85,21 @@ class PostgresStorage(Storage):
             self.pool.close()
             raise
 
+    def _request_time(self, conn):
+        # All workers share this lock. Read the database clock after waiting.
+        conn.execute("SELECT pg_advisory_xact_lock(426308532)")
+        return conn.execute(
+            "SELECT EXTRACT(EPOCH FROM clock_timestamp())::double precision AS seconds"
+        ).fetchone()["seconds"]
+
     @contextmanager
     def _connection(self, write=False):
         try:
             with self.pool.connection() as conn, conn.transaction():
-                if not write:
+                if write:
+                    # Counts must see requests committed while we waited for the lock.
+                    conn.execute("SET TRANSACTION ISOLATION LEVEL READ COMMITTED")
+                else:
                     conn.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
                 # SET LOCAL also works with a transaction pooler.
                 conn.execute("SET LOCAL search_path TO story_study")

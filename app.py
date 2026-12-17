@@ -7,7 +7,7 @@ import streamlit as st
 
 from config import TURN_COUNTS, get_settings, session_config
 from generation import GenerationError, generate_hint
-from storage import Storage, StorageError
+from storage import HintLimitError, Storage, StorageError
 
 
 st.set_page_config(page_title="Co-Creative Storytelling",
@@ -106,7 +106,7 @@ def start_session():
     except StorageError:
         st.session_state["notice"] = STORAGE_NOTICE
         return
-    except ValueError as exc:
+    except (HintLimitError, ValueError) as exc:
         st.session_state["notice"] = str(exc)
         return
     clear_editor()
@@ -189,6 +189,7 @@ def process_generation(session):
                 session["config"],
                 turn_id=turn["turn_id"],
                 planned_turn_count=session["planned_turn_count"],
+                before_request=lambda: store.reserve_hint_request(request["session_id"]),
             )
             store.add_hint(
                 request["session_id"], request["turn_id"], result["hint_text"],
@@ -200,6 +201,8 @@ def process_generation(session):
             st.session_state["notice"] = "Your draft is kept. Please rate the new hint before submitting."
         else:
             st.session_state["notice"] = None
+    except HintLimitError as exc:
+        st.session_state["generation_error"] = str(exc)
     except StorageError:
         st.session_state["generation_error"] = STORAGE_NOTICE
     except GenerationError as exc:

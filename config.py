@@ -8,7 +8,7 @@ from pathlib import Path
 from urllib.parse import quote, urlsplit
 
 
-APP_VERSION = "0.3.1"
+APP_VERSION = "0.3.2"
 PROMPT_VERSION = "hint-phrase-v1"
 PROJECT_ROOT = Path(__file__).resolve().parent
 DEMO_OPENING = "The fishing boat slid into a bay thick with fog."

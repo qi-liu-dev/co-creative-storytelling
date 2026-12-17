@@ -7,11 +7,13 @@ import io
 import json
 import re
 import sqlite3
+import time
 import uuid
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urlsplit, urlunsplit
+from zoneinfo import ZoneInfo
 
 
 HINT_TYPES = ("sensory", "emotion", "action")
@@ -20,10 +22,38 @@ SCHEMA = Path(__file__).with_name("schema.sql").read_text(encoding="utf-8")
 RATINGS = ("inspiration", "agency", "ownership")
 LEGACY_RATINGS = ("sensory_influence", "emotion_influence", "action_influence")
 QUESTIONNAIRE_VERSION = "writing-experience-v1"
+DAILY_HINT_REQUESTS = 500
+MINUTE_HINT_REQUESTS = 30
+SESSION_INTERVAL_SECONDS = 2
+STUDY_TIME_ZONE = ZoneInfo("Europe/Amsterdam")
 
 
 class StorageError(Exception):
     """A safe message for the writer when the study database is unavailable."""
+
+
+class HintLimitError(Exception):
+    """The writer can try again after the limit resets."""
+
+
+def _day_start(now):
+    local = datetime.fromtimestamp(now, STUDY_TIME_ZONE)
+    return local.replace(hour=0, minute=0, second=0, microsecond=0).timestamp()
+
+
+def _hint_delay(conn, now, session_id):
+    counts = conn.execute("""
+        SELECT COUNT(*) FILTER (WHERE requested_at >= ?) AS today,
+               COUNT(*) FILTER (WHERE requested_at > ?) AS recent,
+               MAX(requested_at) FILTER (WHERE session_id = ?) AS last_request
+        FROM hint_api_requests
+    """, (_day_start(now), now - 60, session_id)).fetchone()
+    if counts["today"] >= DAILY_HINT_REQUESTS:
+        raise HintLimitError("Today's hint limit has been reached. Hints resume at midnight (Amsterdam time).")
+    if counts["recent"] >= MINUTE_HINT_REQUESTS:
+        raise HintLimitError("The site is busy. Please wait one minute and try again.")
+    last = counts["last_request"]
+    return 0 if last is None else max(0, last + SESSION_INTERVAL_SECONDS - now)
 
 
 def _now():
@@ -108,6 +138,32 @@ class Storage:
         finally:
             conn.close()
 
+    def _request_time(self, conn):
+        # SQLite already holds the write lock from BEGIN IMMEDIATE.
+        return time.time()
+
+    def _try_hint_request(self, session_id):
+        with self._connection(write=True) as conn:
+            now = self._request_time(conn)
+            delay = _hint_delay(conn, now, session_id)
+            if delay:
+                return delay
+            # Keep the last minute even when the local date changes.
+            conn.execute("DELETE FROM hint_api_requests WHERE requested_at < ?",
+                         (min(_day_start(now), now - 60),))
+            conn.execute("INSERT INTO hint_api_requests (session_id, requested_at) VALUES (?, ?)",
+                         (session_id, now))
+            return 0
+
+    def reserve_hint_request(self, session_id):
+        """Commit one attempt before sending it, including retries."""
+        delay = self._try_hint_request(session_id)
+        if delay:
+            # Release the connection while waiting. Check all limits again.
+            time.sleep(min(delay, SESSION_INTERVAL_SECONDS))
+            if self._try_hint_request(session_id):
+                raise HintLimitError("Please wait two seconds before requesting another hint.")
+
     def _session(self, conn, session_id, *, lock=False):
         query = "SELECT * FROM sessions WHERE session_id=?"
         if lock:
@@ -182,6 +238,9 @@ class Storage:
                     "Participant code must be at most 100 characters.")
         session_id, timestamp = str(uuid.uuid4()), _now()
         with self._connection(write=True) as conn:
+            if source == "live":
+                # Avoid saving a new opening when the site is already full.
+                _hint_delay(conn, self._request_time(conn), session_id)
             conn.execute("""
                 INSERT INTO sessions (
                     session_id, participant_code, is_demo, status, initial_story,

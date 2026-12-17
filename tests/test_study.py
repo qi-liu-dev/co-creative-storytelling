@@ -148,6 +148,48 @@ class StudyTests(unittest.TestCase):
             self.assertNotIn(OPENING, "".join(m.value for m in other.markdown))
             api.assert_called_once()
 
+    def test_live_limit_preserves_swap_and_retry_after_submit(self):
+        from storage import HintLimitError
+
+        os.environ["COCREATIVE_DEFAULT_SOURCE"] = "live"
+        answers = [
+            {"hint_type": "sensory", "hint_text": "a faint scent of mint"},
+            {"hint_type": "emotion", "hint_text": "a sudden wave of relief"},
+        ]
+        draft = "She smelled mint on the envelope."
+        message = "Please wait a minute and try again."
+        with patch("generation._call_live", side_effect=answers) as api:
+            before = self.start()
+            self.app.text_area(key="draft").input(draft)
+            self.app.radio(key="usage").set_value("used").run()
+            with patch.object(self.store, "reserve_hint_request", side_effect=HintLimitError(message)):
+                self.app.button(key="swap").click().run()
+                self.assertFalse(self.app.exception)
+                self.assertIn(message, self.app.error[0].value)
+                self.assertEqual(self.app.text_area(key="draft").value, draft)
+                self.assertEqual(self.app.radio(key="usage").value, "used")
+                self.assertEqual(self.store.get_session(self.sid)["turns"], before["turns"])
+                self.assertFalse(self.app.button(key="submit").disabled)
+
+                self.app.button(key="submit").click().run()
+                self.assertFalse(self.app.exception)
+                self.assertIn(message, self.app.error[0].value)
+                first, second = self.store.get_session(self.sid)["turns"]
+                self.assertEqual(first["user_text"], draft)
+                self.assertEqual(first["swap_count"], 0)
+                self.assertEqual(second["status"], "awaiting_hint")
+                self.assertEqual(second["hints"], [])
+                api.assert_called_once()
+
+            self.app.button(key="retry").click().run()
+            self.assertFalse(self.app.exception)
+            self.assertFalse(self.app.error)
+            session = self.store.get_session(self.sid)
+            self.assertEqual(session["final_story"], OPENING + "\n\n" + draft)
+            self.assertEqual(session["turns"][1]["status"], "writing")
+            self.assertEqual(session["turns"][1]["hints"][0]["hint_text"], answers[1]["hint_text"])
+            self.assertEqual(api.call_count, 2)
+
     def test_concurrent_requests_only_replace_and_submit_once(self):
         config = session_config("mock", 6, settings=get_settings())
         sid = self.store.create_session(OPENING, None, config)

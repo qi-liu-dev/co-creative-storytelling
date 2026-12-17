@@ -15,7 +15,7 @@
 
 1. 在 Neon 选择 **Create project**，例如 `co-creative-study`。可选靠近参与者的欧洲区域。
 2. 打开项目，点击 **Connect**。选择要使用的分支、数据库及可创建 schema 和表的角色，复制完整的 PostgreSQL 连接字符串。保留 `sslmode=require` 和其他连接参数。可以使用 Neon 默认的 pooled 地址。[连接说明](https://neon.com/docs/connect/connect-from-any-app)
-3. 把这串地址当作密码保管。应用首次在研究模式启动时会在该数据库的 `story_study` schema 下自动创建四张表。无需手动执行建表 SQL，也不会上传本地 SQLite 中的旧故事。
+3. 把这串地址当作密码保管。应用首次在研究模式启动时会在该数据库的 `story_study` schema 下自动创建四张研究数据表和一张请求计数表。无需手动执行建表 SQL，也不会上传本地 SQLite 中的旧故事。
 
 ## 3. 部署研究预览
 
@@ -67,6 +67,26 @@ COCREATIVE_STUDY_RETENTION = "REPLACE_WITH_RETENTION_PERIOD"
 ```
 
 5. 保存设置，必要时重启应用。打开新标签页确认看到 **Live model · Writing study · 6 rounds**。真实模式会把已提交的故事上下文发给 Gemini 生成提示。正式分享前做一次 live 测试，记下测试编号并在分析中排除。正式数据从这一步开始记录为 `is_demo=0`。采集期间保持模型、提示顺序和代码版本一致。
+
+### 查看请求用量
+
+全站每天最多发出 500 次请求，按阿姆斯特丹当地时间零点重置。任意连续 60 秒内最多 30 次。同一故事的请求至少间隔 2 秒，过快时页面会短暂等待并重新检查额度。达到全站上限时，页面会提示稍后重试。没有访问码，也没有单独的换提示次数上限。
+
+首次生成、换提示、进入下一轮和重试都共用额度。每次调用前预留一次，调用失败仍计数。Mock 和被拦截的请求不计数。轮次耗时包含等待，模型耗时字段 `request_latency_seconds` 排除了限流等待。这些限制只覆盖此应用，无法限制其他应用使用同一 API 密钥产生的费用。
+
+重启后继续使用同一 Neon 数据库即可保留计数，无需新增 Secrets。首次升级会按展示时间补计当天和最近一分钟已保存的 live 提示，旧版未记录的失败请求无法补计。计数表只存会话 ID 和请求时间，下一次放行时清理过期记录，不影响故事和问卷，也不加入研究导出。
+
+在 Neon 的 **SQL Editor** 运行以下只读查询即可查看当前用量。
+
+```sql
+SELECT count(*) FILTER (
+         WHERE requested_at >= extract(epoch FROM date_trunc('day', now(), 'Europe/Amsterdam'))
+       ) AS requests_today,
+       count(*) FILTER (
+         WHERE requested_at > extract(epoch FROM now()) - 60
+       ) AS requests_last_60s
+FROM story_study.hint_api_requests;
+```
 
 ## 5. 下载研究数据
 
