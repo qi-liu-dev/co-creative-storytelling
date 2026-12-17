@@ -91,13 +91,16 @@ def start_session():
     if st.session_state.get("busy") or st.session_state.get("session_id"):
         return
     opening = st.session_state.get("opening", "").strip()
+    if settings.study_mode and not opening and not st.session_state.get("consent"):
+        st.session_state["notice"] = "Write a story opening and tick the participation box to start."
+        return
     if not opening:
         st.session_state["notice"] = "Please write a story opening first."
         return
     try:
         if settings.study_mode:
             if not st.session_state.get("consent"):
-                st.session_state["notice"] = "Please read the study information and confirm your choice."
+                st.session_state["notice"] = "Please tick the box to agree to participate."
                 return
             config = session_config(settings.default_source, settings.study_rounds, settings=settings)
             sid = store.create_session(opening, None, config, consent=True)
@@ -217,23 +220,29 @@ def process_generation(session):
     st.rerun()
 
 
-def study_consent():
-    st.subheader("Before you begin")
+def study_opening():
+    st.subheader("Every story starts somewhere.")
     st.write(
-        "For our Computational Creativity course, we’re studying how AI hints shape short stories."
+        f"Write an opening, then continue your story for {settings.study_rounds} rounds. "
+        "Use, change, skip or swap each hint. A short questionnaire follows."
     )
-    st.write(
-        "Under a random code, our team saves your submitted writing, hints, swaps, "
-        "choices, timing and questionnaire responses. Participation is voluntary. "
-        "You can stop at any time. Submitted work stays saved even if you stop early."
-    )
-    if settings.default_source == "live":
-        st.write("We send your story so far to Google Gemini to generate each hint.")
-    if settings.study_retention:
-        st.caption(f"Data retention · {settings.study_retention}")
-    if settings.study_contact:
-        st.caption(f"Study contact · {settings.study_contact}")
-    st.checkbox("I have read the study information and agree to participate.", key="consent")
+    # Send the opening and consent together, even if the editor still has focus.
+    with st.form("study_start", border=False):
+        st.text_area("Your story opening", key="opening", height=150,
+                     max_chars=settings.max_story_chars, placeholder="Write one to three sentences…")
+        notes = ["Please leave out personal details."]
+        if settings.default_source == "live":
+            notes.append("Google Gemini receives your story to generate hints.")
+        st.caption(" ".join(notes))
+        if settings.study_retention:
+            st.caption(f"Data retention · {settings.study_retention}")
+        if settings.study_contact:
+            st.caption(f"Study contact · {settings.study_contact}")
+        st.checkbox("I agree to share my writing, interactions and feedback for this study.", key="consent")
+        st.form_submit_button("Start writing", key="start", type="primary", on_click=start_session)
+        if st.session_state["notice"]:
+            st.warning(st.session_state["notice"])
+    st.caption("Keep this tab open. You can’t return to this story after refreshing or closing it.")
 
 
 def export_panel(session):
@@ -388,51 +397,33 @@ else:
         '<span>Demo data</span></div>', unsafe_allow_html=True,
     )
 
-if st.session_state["notice"]:
+if st.session_state["notice"] and (session or not settings.study_mode):
     st.markdown(f'<p class="editor-note" role="status">{escape(st.session_state["notice"])}</p>',
                 unsafe_allow_html=True)
 
-if not session:
-    left, right = st.columns([1.3, 1] if settings.study_mode else [1.7, 1], gap="large")
+if not session and settings.study_mode:
+    study_opening()
+elif not session:
+    left, right = st.columns([1.7, 1], gap="large")
     with left:
         st.subheader("Every story starts somewhere.")
-        if settings.study_mode:
-            st.write(
-                f"Write an opening, then continue your story for {settings.study_rounds} rounds. "
-                "Each time, use the hint, change it, skip it or ask for another. "
-                "A short questionnaire follows your last round."
-            )
-            st.caption("Please leave out names and other details that could identify real people.")
         st.text_area("Your story opening", key="opening", height=170,
                      max_chars=settings.max_story_chars, placeholder="Write one to three sentences…")
-        if settings.study_mode:
-            st.caption("Keep this tab open. You can’t return to this story after refreshing or closing it.")
-        else:
-            st.button("Use fishing boat example",
-                      key="example", on_click=load_example)
-            st.text_input("Anonymous participant code (optional)",
-                          key="participant_code", max_chars=80)
+        st.button("Use fishing boat example", key="example", on_click=load_example)
+        st.text_input("Anonymous participant code (optional)", key="participant_code", max_chars=80)
+        st.button("Start writing", type="primary", key="start", on_click=start_session)
     with right:
-        if settings.study_mode:
-            study_consent()
-        else:
-            st.subheader("One small possibility.")
-            st.markdown(
-                '<p class="opening-question">Can a hint from AI change what you write next?</p>',
-                unsafe_allow_html=True,
-            )
-            st.write(
-                "You will see one short hint each round. Use its main idea, change it, or follow your own direction.")
-            st.write(
-                "Want another possibility? Get another hint before submitting your next line.")
-            st.caption(
-                "Hints stay separate from the story. Only the words you submit become part of it.")
-    controls = right if settings.study_mode else left
-    ready = bool(st.session_state.get("opening", "").strip())
-    if settings.study_mode:
-        ready = ready and st.session_state.get("consent", False)
-    controls.button("Start writing", type="primary", key="start", on_click=start_session,
-                    disabled=not ready)
+        st.subheader("One small possibility.")
+        st.markdown(
+            '<p class="opening-question">Can a hint from AI change what you write next?</p>',
+            unsafe_allow_html=True,
+        )
+        st.write(
+            "You will see one short hint each round. Use its main idea, change it, or follow your own direction.")
+        st.write(
+            "Want another possibility? Get another hint before submitting your next line.")
+        st.caption(
+            "Hints stay separate from the story. Only the words you submit become part of it.")
 elif session["status"] == "completed":
     st.success("Your story is complete.")
     st.subheader("Your story")

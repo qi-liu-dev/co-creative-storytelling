@@ -20,7 +20,7 @@ SCHEMA = Path(__file__).with_name("schema.sql").read_text(encoding="utf-8")
 RATINGS = ("inspiration", "agency", "ownership")
 LEGACY_RATINGS = ("sensory_influence", "emotion_influence", "action_influence")
 QUESTIONNAIRE_VERSION = "writing-experience-v1"
-CONSENT_VERSION = "writing-study-v1"
+CONSENT_VERSION = "writing-study-v2"
 
 
 class StorageError(Exception):
