@@ -30,6 +30,8 @@ Follow the [deployment and CSV guide](DEPLOY.md) for Neon PostgreSQL and Streaml
 
 Study mode with `COCREATIVE_DEFAULT_SOURCE=mock` is a marked preview. Only live study sessions are included in [the four export queries](scripts/export_study.sql). One session represents one story. A new visit can start another story, so session counts alone do not measure unique people.
 
+To download the full study, set `STUDY_EXPORT_DATABASE_URL` in your local `.env` and double-click [Export-Study.command](Export-Study.command) on macOS, or run `python scripts/export_study.py` with the project environment active. This reads the deployed PostgreSQL database directly. The timestamped ZIP in `exports/` includes a text report and four CSVs. Partial stories are kept. Add `--include-mock` to include test sessions.
+
 The questionnaire has three required 1–5 ratings (inspiration, agency, ownership) and one optional comment. Old SQLite ratings keep their original names and a legacy tag. Compute final hint uptake as (used + adapted) / completed rounds by hint type. Count swaps separately. Elapsed time includes model latency and time away.
 
 Run `python -m unittest discover -s tests` for local checks. See [DEPLOY.md](DEPLOY.md) for the PostgreSQL tests.
@@ -46,6 +48,7 @@ co-creative-storytelling/
 ├── schema.sql                   # Four tables shared by both modes
 ├── styles.css                   # Page colors, fonts, and layout
 ├── requirements.txt             # Python dependencies
+├── Export-Study.command         # macOS shortcut for the research team
 ├── .env.example                 # Local configuration template
 ├── .gitignore                   # Local files excluded from Git
 ├── .gitattributes                # CSV whitespace rules
@@ -61,6 +64,7 @@ co-creative-storytelling/
 │       ├── turns.csv            # One row per turn
 │       └── hints.csv            # One row per hint exposure
 ├── scripts/
+│   ├── export_study.py          # Research ZIP and story report
 │   ├── export_study.sql         # Four CSV queries for the research team
 │   └── make_demo_export.py      # Generate isolated mock examples
 ├── tests/

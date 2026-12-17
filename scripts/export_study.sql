@@ -2,7 +2,7 @@
 -- These queries keep live study data, including partial stories.
 
 -- sessions.csv
-SELECT s.session_id, s.participant_code, s.status,
+SELECT s.session_id, s.participant_code, s.status, s.is_demo, s.current_turn_id,
        s.started_at, s.ended_at, s.planned_turn_count, s.hint_schedule,
        s.generation_source, s.provider, s.model, s.generation_params,
        s.app_version, s.prompt_version, s.initial_story, s.final_story,
@@ -15,21 +15,22 @@ WHERE s.is_demo = 0 AND s.generation_source = 'live'
 ORDER BY s.started_at, s.session_id;
 
 -- turns.csv
-SELECT t.*
+SELECT t.*, s.generation_source, s.is_demo
 FROM story_study.turns t JOIN story_study.sessions s USING (session_id)
 WHERE s.is_demo = 0 AND s.generation_source = 'live'
 ORDER BY s.started_at, t.session_id, t.turn_id;
 
 -- hints.csv
 SELECT h.session_id, h.turn_id, h.hint_id, h.hint_type, h.hint_text, h.display_order_in_turn,
-       h.shown_at, h.replaced_at, h.outcome, h.request_latency_seconds, h.provider, h.model
+       h.shown_at, h.replaced_at, h.outcome, h.request_latency_seconds, h.provider, h.model,
+       h.generation_source, s.is_demo
 FROM story_study.hints h JOIN story_study.sessions s USING (session_id)
 WHERE s.is_demo = 0 AND s.generation_source = 'live'
 ORDER BY s.started_at, h.session_id, h.turn_id, h.display_order_in_turn;
 
 -- questionnaires.csv
 SELECT q.session_id, q.questionnaire_version, q.inspiration, q.agency, q.ownership,
-       q.open_question, q.submitted_at
+       q.open_question, q.submitted_at, s.generation_source, s.is_demo
 FROM story_study.questionnaires q JOIN story_study.sessions s USING (session_id)
 WHERE s.is_demo = 0 AND s.generation_source = 'live'
 ORDER BY s.started_at, q.session_id;

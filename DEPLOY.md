@@ -70,7 +70,21 @@ COCREATIVE_STUDY_RETENTION = "REPLACE_WITH_RETENTION_PERIOD"
 
 ## 5. 下载研究数据
 
-登录 Neon，进入同一项目、分支和数据库的 **SQL Editor**。从 [scripts/export_study.sql](scripts/export_study.sql) **一次复制一条查询**，运行后点击结果区右下角的下载按钮，选择 CSV。[Neon 导出说明](https://neon.com/docs/get-started/query-with-neon-sql-editor)
+**在小组电脑上一次导出。** 首次按 [README](README.md) 安装项目依赖。在项目根目录的本地 `.env` 加入下面一行，替换为部署所用的同一 Neon 项目、分支和数据库的完整连接地址。建议使用有 `story_study` schema 的 USAGE 权限和四张表 SELECT 权限的只读角色。若本机已设置指向同一数据库的 `DATABASE_URL`，则可以省略这一步。专用的导出地址优先。
+
+```dotenv
+STUDY_EXPORT_DATABASE_URL="postgresql://ROLE:PASSWORD@HOST/DB?sslmode=require"
+```
+
+在 Mac 的 Finder 里双击项目根目录下的 [Export-Study.command](Export-Study.command)，或在已激活虚拟环境的终端运行下面的命令。无需启动本地网站或 Docker，不要将连接地址、问卷或故事上传到 GitHub。
+
+```sh
+python scripts/export_study.py
+```
+
+每次运行都会从同一个只读快照生成带时间戳的 `exports/study-live-…/` 文件夹及同名 ZIP。先打开 `stories-and-answers.txt` 看完成数、问卷数以及每篇故事对应的评分和反馈。需要同时导出 Mock 测试数据时运行 `python scripts/export_study.py --include-mock`，结果保存在 `exports/study-all-…/` 及同名 ZIP 中。两种导出都保留未完成的故事。只统计已提交的问卷，空白开放题和整份未提交的问卷会分开显示。
+
+**也可使用 Neon 后台。** 进入同一项目、分支和数据库的 **SQL Editor**。从 [scripts/export_study.sql](scripts/export_study.sql) 一次复制一条查询，运行后点击结果区右下角的下载按钮，选择 CSV。[Neon 导出说明](https://neon.com/docs/get-started/query-with-neon-sql-editor)
 
 | CSV | 每行代表什么 |
 |---|---|
@@ -79,7 +93,7 @@ COCREATIVE_STUDY_RETENTION = "REPLACE_WITH_RETENTION_PERIOD"
 | `hints.csv` | 一次提示展示，含被替换的提示 |
 | `questionnaires.csv` | 一份已提交的问卷，含 inspiration、agency、ownership 和可选反馈 |
 
-用 `session_id` 关联四张表，用 `session_id + turn_id` 关联轮次和提示。导出查询只包含 live 研究记录，也保留中途停止的会话。只分析完整体验时，选取 `status='completed'` 且 `questionnaire_submitted_at` 非空的会话。下载文件保存在小组受控位置，本地可放在 Git 忽略的 `exports/` 下。
+用 `session_id` 关联四张表，用 `session_id + turn_id` 关联轮次和提示。默认只包含 live 研究记录，包括组员自己用 live 试写的故事。只分析完整体验时，选取会话中 `status='completed'` 且 `questionnaire_submitted_at` 非空的记录。每轮耗时包括等待和离开页面的时间。CSV 保留原始文字，导入电子表格时将正文、提示和反馈列按文本读取。
 
 每次开始都会生成新编号，不能据此辨认真人或排除同一个人重复参与。为隔离研究记录，刷新或关闭标签页后无法凭 ID 恢复。已提交内容会留在数据库里，未提交的草稿不会写入数据库。请提醒参与者不要填写真实姓名或个人信息。
 

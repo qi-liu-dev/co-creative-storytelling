@@ -9,6 +9,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 from urllib.parse import parse_qs, urlsplit
+from zipfile import ZipFile
 
 from streamlit.testing.v1 import AppTest
 
@@ -208,3 +209,45 @@ class StudyTests(unittest.TestCase):
         self.assertEqual(turns[0]["final_hint_id"], hints[1]["hint_id"])
         self.assertEqual(hints[0]["outcome"], "replaced")
         self.assertEqual(answers[0]["open_question"], feedback)
+
+    def test_export_archive_keeps_partial_stories_and_missing_questionnaires(self):
+        from scripts.export_study import export
+
+        mock = self.store.create_session("Mock example.", None, session_config("mock", 6))
+        os.environ["COCREATIVE_DEFAULT_SOURCE"] = "live"
+        live = session_config("live", 6)
+        partial = self.store.create_session("An unfinished tale.", None, live)
+        answered, unanswered = [self.store.create_session("A letter arrived.", None, live)
+                                for _ in range(2)]
+        for sid in (answered, unanswered):
+            for number in range(1, 7):
+                hint = self.store.add_hint(sid, number, "a smudge of ink")
+                self.store.submit_turn(sid, number, f"Part {number}.", "used", hint["hint_id"])
+        feedback = 'The first hint, "ink".\n太好了！'
+        self.store.save_questionnaire(answered, {
+            "inspiration": 5, "agency": 4, "ownership": 3, "open_question": feedback,
+        })
+
+        with tempfile.TemporaryDirectory() as temp:
+            target, _ = export(TEST_URL, Path(temp))
+            with ZipFile(target.with_suffix(".zip")) as z:
+                self.assertIsNone(z.testzip())
+                def rows(filename):
+                    data = z.read(filename).decode("utf-8-sig")
+                    return list(csv.DictReader(io.StringIO(data)))
+
+                stories = {r["session_id"]: r for r in rows("sessions.csv")}
+                responses = {r["session_id"]: r for r in rows("questionnaires.csv")}
+                self.assertNotIn(mock, stories)
+                self.assertEqual(stories[partial]["completed_turns"], "0")
+                self.assertEqual(stories[unanswered]["questionnaire_submitted_at"], "")
+                self.assertNotIn(unanswered, responses)
+                self.assertEqual(responses[answered]["open_question"], feedback)
+                self.assertEqual(sum(r["session_id"] == answered for r in rows("turns.csv")), 6)
+                self.assertEqual(sum(r["session_id"] == answered for r in rows("hints.csv")), 6)
+                report = z.read("stories-and-answers.txt").decode()
+                self.assertIn(feedback, report)
+                self.assertIn(partial, report)
+                self.assertIn("问卷尚未提交", report)
+            everything, _ = export(TEST_URL, Path(temp), include_mock=True)
+            self.assertIn(mock, (everything / "sessions.csv").read_text(encoding="utf-8-sig"))
