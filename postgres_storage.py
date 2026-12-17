@@ -59,6 +59,16 @@ class PostgresStorage(Storage):
                 for statement in SCHEMA.split(";"):
                     if statement.strip():
                         db.execute(statement)
+                # Remove only the previous checkbox rule. Keep all old records.
+                old_check = db.execute("""
+                    SELECT 1 FROM pg_constraint
+                    WHERE conrelid = 'story_study.sessions'::regclass
+                      AND contype = 'c' AND conname = 'sessions_check'
+                      AND pg_get_constraintdef(oid) =
+                          'CHECK (((is_demo = 1) OR ((consented_at IS NOT NULL) AND (consent_version IS NOT NULL))))'
+                """).fetchone()
+                if old_check:
+                    db.execute("ALTER TABLE story_study.sessions DROP CONSTRAINT sessions_check")
         except Exception:
             self.pool.close()
             raise

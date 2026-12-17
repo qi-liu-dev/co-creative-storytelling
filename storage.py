@@ -20,7 +20,6 @@ SCHEMA = Path(__file__).with_name("schema.sql").read_text(encoding="utf-8")
 RATINGS = ("inspiration", "agency", "ownership")
 LEGACY_RATINGS = ("sensory_influence", "emotion_influence", "action_influence")
 QUESTIONNAIRE_VERSION = "writing-experience-v1"
-CONSENT_VERSION = "writing-study-v2"
 
 
 class StorageError(Exception):
@@ -78,11 +77,6 @@ class Storage:
         try:
             conn.execute("PRAGMA journal_mode=WAL")
             conn.execute("BEGIN IMMEDIATE")
-            session_cols = {row["name"] for row in conn.execute("PRAGMA table_info(sessions)")}
-            for column in ("consented_at", "consent_version"):
-                if session_cols and column not in session_cols:
-                    conn.execute(f"ALTER TABLE sessions ADD COLUMN {column} TEXT")
-
             # Old ratings had different meanings. Keep their original names.
             cols = {row["name"] for row in conn.execute("PRAGMA table_info(questionnaires)")}
             if "sensory_influence" in cols:
@@ -157,10 +151,8 @@ class Storage:
         result["turns"] = list(turns.values())
         return result
 
-    def create_session(self, initial_story, participant_code, config, *, consent=False):
+    def create_session(self, initial_story, participant_code, config):
         if self._study:
-            if consent is not True:
-                raise ValueError("Please agree to participate before starting.")
             participant_code = "P-" + uuid.uuid4().hex[:16]
         if not isinstance(initial_story, str) or not initial_story.strip():
             raise ValueError("Write a story opening first.")
@@ -195,8 +187,8 @@ class Storage:
                     session_id, participant_code, is_demo, status, initial_story,
                     final_story, hint_schedule, planned_turn_count, current_turn_id,
                     generation_source, provider, model, generation_params, app_version,
-                    prompt_version, config, started_at, ended_at, consented_at, consent_version
-                ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+                    prompt_version, config, started_at, ended_at
+                ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
             """, (
                 session_id, participant_code, int(config["is_demo"]), "active",
                 initial_story, initial_story, json.dumps(
@@ -204,8 +196,7 @@ class Storage:
                 source, config["provider"], config["model"], json.dumps(
                     config["generation_params"]),
                 config["app_version"], config["prompt_version"], json.dumps(
-                    config), timestamp, None, timestamp if self._study else None,
-                CONSENT_VERSION if self._study else None,
+                    config), timestamp, None,
             ))
             conn.execute("""
                 INSERT INTO turns(session_id, turn_id, status, assigned_hint_type, story_before, started_at)

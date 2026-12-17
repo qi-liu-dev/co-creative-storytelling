@@ -26,7 +26,7 @@ Follow the [deployment and CSV guide](DEPLOY.md) for Neon PostgreSQL and Streaml
 | Mode | Storage | Writer experience |
 |---|---|---|
 | `COCREATIVE_MODE=demo` (default) | Local SQLite, always demo data | 3–6 rounds, settings, resume by ID and individual downloads. For local use only. |
-| `COCREATIVE_MODE=study` | `DATABASE_URL` required, PostgreSQL schema `story_study` | Consent, random code, six rounds, no public record lookup or exports. Keep the tab open. |
+| `COCREATIVE_MODE=study` | `DATABASE_URL` required, PostgreSQL schema `story_study` | Enter an opening and click **Start writing**. Each story gets a random code and six rounds. Keep the tab open. |
 
 Study mode with `COCREATIVE_DEFAULT_SOURCE=mock` is a marked preview. Only live study sessions are included in [the four export queries](scripts/export_study.sql). One session represents one story. A new visit can start another story, so session counts alone do not measure unique people.
 
@@ -66,7 +66,7 @@ co-creative-storytelling/
 ├── tests/
 │   ├── test_app.py              # Streamlit interaction tests
 │   ├── test_generation.py       # API protocol and hint validation tests
-│   ├── test_study.py            # Consent, isolation and PostgreSQL tests
+│   ├── test_study.py            # Direct start, isolation and PostgreSQL tests
 │   └── test_storage.py          # Persistence, exports, and metrics tests
 ├── README.md                    # Setup and configuration
 ├── DEPLOY.md                    # Study setup, checks and exports

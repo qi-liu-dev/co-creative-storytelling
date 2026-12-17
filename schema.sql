@@ -16,10 +16,7 @@ CREATE TABLE IF NOT EXISTS sessions (
     prompt_version TEXT NOT NULL,
     config TEXT NOT NULL,
     started_at TEXT NOT NULL,
-    ended_at TEXT,
-    consented_at TEXT,
-    consent_version TEXT,
-    CHECK (is_demo = 1 OR (consented_at IS NOT NULL AND consent_version IS NOT NULL))
+    ended_at TEXT
 );
 
 CREATE TABLE IF NOT EXISTS turns (

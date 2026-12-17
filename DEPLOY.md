@@ -42,7 +42,7 @@ LLM_MODEL = "gemini-3.5-flash-lite"
 
 ## 4. 先验收，再开放
 
-1. 用虚构开头试写。未勾选同意时不能开始。勾选后，试一次换提示并完成六轮。前五轮应显示下一轮，最后一轮才显示问卷。
+1. 输入一段虚构的故事开头，直接点击 **Start writing**。试一次换提示并完成六轮。前五轮应显示下一轮，最后一轮才显示问卷。
 2. 验证三道评分必填，最后的开放反馈可以留空。提交后应看到保存成功提示。用无痕窗口打开同一链接，应看到空白开头，无法查看前一人的故事。
 3. 在 Neon 的 **SQL Editor** 运行以下查询。刚完成的 mock 会话应显示 `is_demo=1`、`completed_rounds=6`、`hints_shown=7`（如换了一次）和 `answered=true`。
 
@@ -74,12 +74,12 @@ COCREATIVE_STUDY_RETENTION = "REPLACE_WITH_RETENTION_PERIOD"
 
 | CSV | 每行代表什么 |
 |---|---|
-| `sessions.csv` | 一个故事，含随机编号、同意时间、完成状态、模型和最终正文 |
+| `sessions.csv` | 一个故事，含随机编号、开始时间、完成状态、模型和最终正文 |
 | `turns.csv` | 一轮写作，含正文、自报使用方式、换提示次数和经过时间 |
 | `hints.csv` | 一次提示展示，含被替换的提示 |
 | `questionnaires.csv` | 一份已提交的问卷，含 inspiration、agency、ownership 和可选反馈 |
 
-用 `session_id` 关联四张表，用 `session_id + turn_id` 关联轮次和提示。导出查询只包含已同意的 live 研究记录，也保留中途停止的会话。只分析完整体验时，选取 `status='completed'` 且 `questionnaire_submitted_at` 非空的会话。下载文件保存在小组受控位置，本地可放在 Git 忽略的 `exports/` 下。
+用 `session_id` 关联四张表，用 `session_id + turn_id` 关联轮次和提示。导出查询只包含 live 研究记录，也保留中途停止的会话。只分析完整体验时，选取 `status='completed'` 且 `questionnaire_submitted_at` 非空的会话。下载文件保存在小组受控位置，本地可放在 Git 忽略的 `exports/` 下。
 
 每次开始都会生成新编号，不能据此辨认真人或排除同一个人重复参与。为隔离研究记录，刷新或关闭标签页后无法凭 ID 恢复。已提交内容会留在数据库里，未提交的草稿不会写入数据库。请提醒参与者不要填写真实姓名或个人信息。
 

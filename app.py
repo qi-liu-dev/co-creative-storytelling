@@ -18,7 +18,7 @@ STORAGE_NOTICE = "We couldn't confirm the latest changes. Keep this tab open and
 
 def retry_connection():
     # Keep drafts when the database is temporarily unavailable.
-    for key in ("opening", "consent", "draft", "usage", "inspiration", "agency", "ownership", "open_question"):
+    for key in ("opening", "draft", "usage", "inspiration", "agency", "ownership", "open_question"):
         if key in st.session_state:
             st.session_state[key] = st.session_state[key]
     st.error(STORAGE_NOTICE)
@@ -91,19 +91,13 @@ def start_session():
     if st.session_state.get("busy") or st.session_state.get("session_id"):
         return
     opening = st.session_state.get("opening", "").strip()
-    if settings.study_mode and not opening and not st.session_state.get("consent"):
-        st.session_state["notice"] = "Write a story opening and tick the participation box to start."
-        return
     if not opening:
         st.session_state["notice"] = "Please write a story opening first."
         return
     try:
         if settings.study_mode:
-            if not st.session_state.get("consent"):
-                st.session_state["notice"] = "Please tick the box to agree to participate."
-                return
             config = session_config(settings.default_source, settings.study_rounds, settings=settings)
-            sid = store.create_session(opening, None, config, consent=True)
+            sid = store.create_session(opening, None, config)
         else:
             config = session_config(
                 st.session_state["source"], st.session_state["turn_count"], settings=settings)
@@ -226,11 +220,11 @@ def study_opening():
         f"Write an opening, then continue your story for {settings.study_rounds} rounds. "
         "Use, change, skip or swap each hint. A short questionnaire follows."
     )
-    # Send the opening and consent together, even if the editor still has focus.
+    # Submit the opening even if the editor still has focus.
     with st.form("study_start", border=False):
         st.text_area("Your story opening", key="opening", height=150,
                      max_chars=settings.max_story_chars, placeholder="Write one to three sentences…")
-        notes = ["Please leave out personal details."]
+        notes = ["We save your writing, activity and feedback for this study. Please leave out personal details."]
         if settings.default_source == "live":
             notes.append("Google Gemini receives your story to generate hints.")
         st.caption(" ".join(notes))
@@ -238,7 +232,6 @@ def study_opening():
             st.caption(f"Data retention · {settings.study_retention}")
         if settings.study_contact:
             st.caption(f"Study contact · {settings.study_contact}")
-        st.checkbox("I agree to share my writing, interactions and feedback for this study.", key="consent")
         st.form_submit_button("Start writing", key="start", type="primary", on_click=start_session)
         if st.session_state["notice"]:
             st.warning(st.session_state["notice"])

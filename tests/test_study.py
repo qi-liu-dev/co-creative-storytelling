@@ -63,12 +63,12 @@ class StudyTests(unittest.TestCase):
         self.assertFalse(self.app.error)
         self.assertFalse(self.app.text_input)
         self.assertFalse(self.app.selectbox)
-        self.app.text_area(key="opening").input(OPENING)
+        self.assertFalse(self.app.checkbox)
+        self.app.text_area(key="opening").input("  ")
         self.app.button(key="start").click().run()
         self.assertTrue(self.app.warning)
-        self.assertEqual(self.app.text_area(key="opening").value, OPENING)
         self.assertIsNone(self.app.session_state["session_id"])
-        self.app.checkbox(key="consent").check()
+        self.app.text_area(key="opening").input(OPENING)
         self.app.button(key="start").click().run()
         self.assertFalse(self.app.exception)
         self.assertFalse(self.app.download_button)
@@ -76,8 +76,9 @@ class StudyTests(unittest.TestCase):
         self.sid = self.app.session_state["session_id"]
         session = self.store.get_session(self.sid)
         self.assertTrue(session["participant_code"])
-        self.assertTrue(session["consented_at"])
-        self.assertTrue(session["consent_version"])
+        self.assertEqual(session["initial_story"], OPENING)
+        self.assertIsNone(session.get("consented_at"))
+        self.assertIsNone(session.get("consent_version"))
         return session
 
     def test_preview_swaps_six_rounds_and_questionnaire(self):
@@ -148,9 +149,7 @@ class StudyTests(unittest.TestCase):
 
     def test_concurrent_requests_only_replace_and_submit_once(self):
         config = session_config("mock", 6, settings=get_settings())
-        with self.assertRaises(ValueError):
-            self.store.create_session(OPENING, None, config)
-        sid = self.store.create_session(OPENING, None, config, consent=True)
+        sid = self.store.create_session(OPENING, None, config)
         first = self.store.add_hint(sid, 1, "a drop of cold water")
 
         def swap(text):
@@ -181,7 +180,7 @@ class StudyTests(unittest.TestCase):
         feedback = 'The hints felt "new", and useful.\n谢谢！'
         ids = []
         for config in (mock, live):
-            sid = self.store.create_session(story, None, config, consent=True)
+            sid = self.store.create_session(story, None, config)
             ids.append(sid)
             for i in range(1, 7):
                 hint = self.store.add_hint(sid, i, "a warm beam of sunlight")
